@@ -857,6 +857,10 @@ function renderLog(log) {
   if (log.login_time)  metas.push('<span class="dm"><i class="ti ti-login" aria-hidden="true"></i>' + formatTimeHM(log.login_time) + '</span>');
   if (log.logout_time) metas.push('<span class="dm"><i class="ti ti-logout" aria-hidden="true"></i>' + formatTimeHM(log.logout_time) + '</span>');
   if (log.net_hours)   metas.push('<span class="dm"><i class="ti ti-clock" aria-hidden="true"></i>' + log.net_hours + '</span>');
+  if (+log.overtime_hours > 0) {
+    var otMin = Math.round(log.overtime_hours * 60), otText = (otMin >= 60 ? Math.floor(otMin / 60) + 'h ' : '') + (otMin % 60 ? (otMin % 60) + 'm' : '');
+    metas.push('<span class="dm" title="Task hours worked beyond a full day"><i class="ti ti-hourglass" aria-hidden="true"></i>Overtime ' + otText.trim() + '</span>');
+  }
 
   return '<div class="day-card" data-date="' + esc(log.date) + '" onclick="toggleDay(this)">' +
     '<div class="day-head">' +

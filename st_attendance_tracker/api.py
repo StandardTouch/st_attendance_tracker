@@ -2856,6 +2856,26 @@ def get_employee_task_detail(employee_name, date=None):
 
 # ── Employee history ───────────────────────────────────────────────────────────
 
+# Employees who see their overtime hours on My History. Everyone else gets no overtime field at all.
+OVERTIME_IN_HISTORY_USERS = {"hadiya@standardtouch.com"}
+
+
+def _add_overtime_hours(logs, employee_name):
+    """Set log["overtime_hours"] on each row: task hours above a full day (above half a day on a half day).
+    Same rule as the management report. Only for the users in OVERTIME_IN_HISTORY_USERS."""
+    if frappe.session.user not in OVERTIME_IN_HISTORY_USERS or not logs:
+        return
+    from st_attendance_tracker.management_report import _half_day_pairs, _ot_minutes, _task_stats
+
+    standard_minutes = int((_get_attendance_settings().get("standard_workday_hours") or 8) * 60)
+    task_minutes, _counts, _per_log = _task_stats([log.name for log in logs])
+    dates = [getdate(log.date) for log in logs]
+    half_pairs = _half_day_pairs(min(dates), max(dates)) if dates else set()
+    for log in logs:
+        row = frappe._dict(employee=employee_name, date=log.date, half_day_session=log.get("half_day_session"))
+        log["overtime_hours"] = round(_ot_minutes(row, task_minutes.get(log.name, 0), standard_minutes, half_pairs) / 60, 2)
+
+
 @frappe.whitelist()
 def get_my_history(page=0):
     """Past attendance summary for logged-in employee. 15 records per page."""
@@ -2868,12 +2888,16 @@ def get_my_history(page=0):
         "employee": employee.name,
         "morning_submitted": 1,
         "date": ["<=", today()],
-    }, fields=["date", "login_time", "logout_time", "net_hours",
-               "lunch_from", "lunch_to", "is_late", "eod_submitted"],
+    }, fields=["name", "date", "login_time", "logout_time", "net_hours",
+               "lunch_from", "lunch_to", "is_late", "eod_submitted", "half_day_session"],
         order_by="date desc", start=offset, page_length=limit)
 
     for log in logs:
         log["eod_done"] = 1 if log.get("eod_submitted") else 0
+    _add_overtime_hours(logs, employee.name)
+    for log in logs:
+        log.pop("name", None)
+        log.pop("half_day_session", None)
 
     dates = [log.date for log in logs]
     counts_by_date = {}
