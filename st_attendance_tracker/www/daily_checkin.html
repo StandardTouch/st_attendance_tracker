@@ -733,7 +733,8 @@ body {
   background: hsl(210, 40%, 98%);
   cursor: pointer;
   transition: all 0.2s ease;
-  min-width: 180px;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .wl-sel:focus {
@@ -2362,12 +2363,44 @@ textarea.desc-edit:focus, textarea.carried-desc:focus, textarea.npg-desc:focus, 
     gap: 12px !important;
     padding-top: 14px !important;
   }
-  .tmeta-fields {
+  .trow-meta .tmeta-fields, .stask-meta .tmeta-fields {
     margin-left: 0 !important;
     width: 100% !important;
     display: flex !important;
     justify-content: space-between !important;
     gap: 12px !important;
+  }
+  @media(min-width: 601px) and (max-width: 900px) {
+    .trow-main, .stask-main {
+      flex-wrap: nowrap !important;
+    }
+    .trow-main .tmeta-fields, .stask-main .tmeta-fields {
+      width: auto !important;
+      flex-shrink: 0 !important;
+    }
+    .trow-main .tdesc-wrap, .stask-main .tdesc-wrap {
+      flex: 1 !important;
+      min-width: 0 !important;
+    }
+  }
+  @media(max-width: 600px) {
+    .trow-main, .stask-main {
+      flex-wrap: wrap !important;
+      gap: 8px !important;
+    }
+    .trow-main .tdesc-wrap, .stask-main .tdesc-wrap {
+      width: calc(100% - 50px) !important;
+      flex: 1 1 calc(100% - 50px) !important;
+      min-width: 0 !important;
+    }
+    .trow-main .tmeta-fields, .stask-main .tmeta-fields {
+      width: auto !important;
+      margin-left: 36px !important;
+      margin-top: 4px !important;
+    }
+    .trow-main .trm, .stask-main .trm {
+      margin-top: 4px !important;
+    }
   }
   .tmeta-field input {
     width: 85px !important;
@@ -3056,6 +3089,72 @@ body > .container { padding-top: 0 !important; }
     display: none;
   }
 }
+/* Drag and Drop reordering for Projects & Tasks (SortableJS + Touch) */
+.drag-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  color: #94a3b8;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 4px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none; /* Essential for mobile touch drag */
+  flex-shrink: 0;
+  margin-right: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+.drag-grip:hover {
+  color: #7c3aed;
+  background: #f3e8ff;
+}
+.drag-grip:active {
+  cursor: grabbing;
+  color: #6d28d9;
+  background: #ede9fe;
+}
+.pg-grip {
+  margin-right: 8px;
+}
+.task-grip {
+  margin-right: 6px;
+}
+.task-stream > .stask {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+.sortable-ghost {
+  opacity: 0.25 !important;
+  background: #f5f3ff !important;
+  outline: 2px dashed #7c3aed !important;
+  border-radius: 8px !important;
+}
+.sortable-chosen {
+  background: #faf5ff;
+}
+.sortable-drag {
+  opacity: 0.98 !important;
+  box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.18), 0 8px 12px -6px rgba(0, 0, 0, 0.1) !important;
+  cursor: grabbing !important;
+  background: var(--card-bg, #ffffff) !important;
+  border-radius: 8px !important;
+}
+@media (max-width: 900px) {
+  .drag-grip {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    font-size: 17px;
+    margin-right: 2px;
+  }
+}
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
@@ -3280,123 +3379,94 @@ body > .container { padding-top: 0 !important; }
   <div class="col-hdr"><div class="ch"></div><div class="ch">Task</div><div class="ch">Status</div><div class="ch">Estimated</div><div class="ch">Actual time</div><div class="ch"></div></div>
   {% endif %}
   {% set pico = ['pi0','pi1','pi2','pi3','pi4','pi5'] %}
-  {% if recurring_tasks %}
-  <div style="margin-bottom:16px">
-    <div class="stlbl"><i class="ti ti-refresh" aria-hidden="true"></i>Recurring</div>
-    <div class="standalone-container">
-      {% for task in recurring_tasks %}
-      <div class="stask" data-id="{{ task.name }}">
-        <div class="stask-main">
-          <div class="tck {% if task.status=='Done' %}dn{% endif %}" onclick="toggleCheck(this,'{{ task.name }}')">{% if task.status=='Done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}</div>
-          <div class="tdesc-wrap">
-            <textarea class="tdesc tinp desc-edit {% if task.status=='Done' %}dn{% endif %}" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:34px;line-height:1.45;width:100%;font-family:inherit;border-color:transparent;background:transparent;padding:0" onchange="saveDescEdit(this)">{{ task.description|e }}</textarea>
+  <div class="task-stream" id="post-task-stream">
+    {% for item in stream_items %}
+      {% if item.type == 'project' %}
+        {% set pname = item.project_name %}
+        {% set ptasks = item.tasks %}
+        <div class="pg" id="epg{{ loop.index }}">
+          <div class="pg-head" onclick="togglePG('epg{{ loop.index }}')">
+            {% if not eod_done %}<span class="drag-grip pg-grip" title="Drag to reorder project" onclick="event.stopPropagation()"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>{% endif %}
+            <div class="pg-ico {{ pico[loop.index0 % 6] }}"><i class="ti ti-folder" aria-hidden="true"></i></div>
+            <span class="pg-name">{{ pname|e }}</span>
+            <span class="pg-meta">{{ ptasks|length }} task{% if ptasks|length != 1 %}s{% endif %} &nbsp;·&nbsp; {{ ptasks|selectattr("status","equalto","Done")|list|length }} completed</span>
+            <span class="npg-rm" data-pgid="epg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="event.stopPropagation();delCarriedProject(this.dataset.pname,this.dataset.pgid,this)" title="Delete project and tasks"><i class="ti ti-x" aria-hidden="true"></i></span>
+            <i class="ti ti-chevron-down pg-chev" aria-hidden="true"></i>
           </div>
-          <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
+          <div class="pg-body">
+            {% for task in ptasks %}
+            <div class="trow" data-id="{{ task.name }}">
+              <div class="trow-main">
+                {% if not eod_done %}<span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>{% endif %}
+                <div class="tck {% if task.status=='Done' %}dn{% endif %}" onclick="toggleCheck(this,'{{ task.name }}')">{% if task.status=='Done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}</div>
+                <div class="tdesc-wrap">
+                  <textarea class="tdesc tinp desc-edit {% if task.status=='Done' %}dn{% endif %}" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:34px;line-height:1.45;width:100%;font-family:inherit;border-color:transparent;background:transparent;padding:0" onchange="saveDescEdit(this)">{{ task.description|e }}</textarea>
+                  {% if task.is_carried or task.assigned_by_name %}<div class="ttags">
+                    {% if task.is_carried %}<span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% endif %}
+                    {% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}
+                  </div>{% endif %}
+                </div>
+                <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
+                <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
+              </div>
+              <div class="trow-meta">
+                <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
+                <label class="carry-fwd-label" title="Uncheck 'Carry forward' on a task to drop it instead of carrying it to tomorrow"{% if task.status=='Done' %} style="display:none"{% endif %}><input type="checkbox" class="carry-fwd-chk" data-id="{{ task.name }}" checked>Carry forward</label>
+                <div class="tmeta-fields">
+                  <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+                  <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+                </div>
+                <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
+                <label class="remark-toggle repeat-toggle{% if task.status == 'Done' %} show{% endif %}" title="A copy of this task comes back on your next working day, even after you finish it"><input type="checkbox" class="repeat-chk" data-id="{{ task.name }}" {% if task.repeat_next_day %}checked{% endif %} onchange="toggleRepeat(this)">Repeat next day</label>
+                <textarea class="tinp remark-in hidden" data-id="{{ task.name }}" placeholder="Optional remark..." onchange="saveRemarkEdit(this)">{{ (task.remarks or '')|e }}</textarea>
+                <div class="attach-wrap">
+                  <label class="attach-btn"><i class="ti ti-paperclip" aria-hidden="true"></i>Attach<input type="file" multiple hidden onchange="uploadTaskFiles(this.files,'{{ task.name }}',this.closest('.attach-wrap').querySelector('.attach-list'));this.value=''"></label>
+                  <div class="attach-list" data-id="{{ task.name }}">{% for f in task.attachments %}<span class="attach-chip" data-file="{{ f.name }}">{{ f.file_name|e }}<i class="ti ti-x" aria-hidden="true" onclick="removeTaskAttachment('{{ f.name }}','{{ task.name }}',this.parentElement)"></i></span>{% endfor %}</div>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+            <div class="pg-add" data-pgid="epg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="addAdhocToProj(this.dataset.pgid,this.dataset.pname)">
+              <i class="ti ti-zap" aria-hidden="true"></i>Add additional task to this project
+            </div>
+          </div>
         </div>
-        <div class="stask-meta">
-          <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
-          <span class="ttag ttag-c" title="A fresh copy of this task appears automatically every day">Recurs daily</span>
-          <div class="tmeta-fields">
-            <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-            <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+      {% elif item.type == 'task' %}
+        {% set task = item.task %}
+        <div class="stask {% if task.is_carried %}carried{% endif %} {% if item.is_recurring %}recurring{% endif %}" data-id="{{ task.name }}" style="margin-bottom:12px">
+          <div class="stask-main">
+            {% if not eod_done %}<span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>{% endif %}
+            <div class="tck {% if task.status=='Done' %}dn{% endif %}" onclick="toggleCheck(this,'{{ task.name }}')">{% if task.status=='Done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}</div>
+            <div class="tdesc-wrap">
+              <textarea class="tdesc tinp desc-edit {% if task.status=='Done' %}dn{% endif %}" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:34px;line-height:1.45;width:100%;font-family:inherit;border-color:transparent;background:transparent;padding:0" onchange="saveDescEdit(this)">{{ task.description|e }}</textarea>
+              <div class="ttags">
+                {% if item.is_recurring %}<span class="ttag ttag-c" title="Recurs daily"><i class="ti ti-refresh" aria-hidden="true"></i>Recurring</span>{% endif %}
+                {% if task.is_carried %}<span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% endif %}
+                {% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}
+              </div>
+            </div>
+            <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
+            <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
           </div>
-          <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
-          <textarea class="tinp remark-in hidden" data-id="{{ task.name }}" placeholder="Optional remark..." onchange="saveRemarkEdit(this)">{{ (task.remarks or '')|e }}</textarea>
-          <div class="attach-wrap">
-            <label class="attach-btn"><i class="ti ti-paperclip" aria-hidden="true"></i>Attach<input type="file" multiple hidden onchange="uploadTaskFiles(this.files,'{{ task.name }}',this.closest('.attach-wrap').querySelector('.attach-list'));this.value=''"></label>
-            <div class="attach-list" data-id="{{ task.name }}">{% for f in task.attachments %}<span class="attach-chip" data-file="{{ f.name }}">{{ f.file_name|e }}<i class="ti ti-x" aria-hidden="true" onclick="removeTaskAttachment('{{ f.name }}','{{ task.name }}',this.parentElement)"></i></span>{% endfor %}</div>
+          <div class="stask-meta">
+            <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
+            {% if not item.is_recurring %}<label class="carry-fwd-label" title="Uncheck 'Carry forward' on a task to drop it instead of carrying it to tomorrow"{% if task.status=='Done' %} style="display:none"{% endif %}><input type="checkbox" class="carry-fwd-chk" data-id="{{ task.name }}" checked>Carry forward</label>{% endif %}
+            <div class="tmeta-fields">
+              <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+              <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+            </div>
+            <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
+            <label class="remark-toggle repeat-toggle{% if task.status == 'Done' %} show{% endif %}" title="A copy of this task comes back on your next working day, even after you finish it"><input type="checkbox" class="repeat-chk" data-id="{{ task.name }}" {% if task.repeat_next_day %}checked{% endif %} onchange="toggleRepeat(this)">Repeat next day</label>
+            <textarea class="tinp remark-in hidden" data-id="{{ task.name }}" placeholder="Optional remark..." onchange="saveRemarkEdit(this)">{{ (task.remarks or '')|e }}</textarea>
+            <div class="attach-wrap">
+              <label class="attach-btn"><i class="ti ti-paperclip" aria-hidden="true"></i>Attach<input type="file" multiple hidden onchange="uploadTaskFiles(this.files,'{{ task.name }}',this.closest('.attach-wrap').querySelector('.attach-list'));this.value=''"></label>
+              <div class="attach-list" data-id="{{ task.name }}">{% for f in task.attachments %}<span class="attach-chip" data-file="{{ f.name }}">{{ f.file_name|e }}<i class="ti ti-x" aria-hidden="true" onclick="removeTaskAttachment('{{ f.name }}','{{ task.name }}',this.parentElement)"></i></span>{% endfor %}</div>
+            </div>
           </div>
         </div>
-      </div>
-      {% endfor %}
-    </div>
+      {% endif %}
+    {% endfor %}
   </div>
-  {% endif %}
-  {% for pname, ptasks in projects.items() %}
-  <div class="pg" id="epg{{ loop.index }}">
-    <div class="pg-head" onclick="togglePG('epg{{ loop.index }}')">
-      <div class="pg-ico {{ pico[loop.index0 % 6] }}"><i class="ti ti-folder" aria-hidden="true"></i></div>
-      <span class="pg-name">{{ pname|e }}</span>
-      <span class="pg-meta">{{ ptasks|length }} task{% if ptasks|length != 1 %}s{% endif %} &nbsp;·&nbsp; {{ ptasks|selectattr("status","equalto","Done")|list|length }} completed</span>
-      <span class="npg-rm" data-pgid="epg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="event.stopPropagation();delCarriedProject(this.dataset.pname,this.dataset.pgid,this)" title="Delete project and tasks"><i class="ti ti-x" aria-hidden="true"></i></span>
-      <i class="ti ti-chevron-down pg-chev" aria-hidden="true"></i>
-    </div>
-    <div class="pg-body">
-      {% for task in ptasks %}
-      <div class="trow" data-id="{{ task.name }}">
-        <div class="trow-main">
-          <div class="tck {% if task.status=='Done' %}dn{% endif %}" onclick="toggleCheck(this,'{{ task.name }}')">{% if task.status=='Done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}</div>
-          <div class="tdesc-wrap">
-            <textarea class="tdesc tinp desc-edit {% if task.status=='Done' %}dn{% endif %}" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:34px;line-height:1.45;width:100%;font-family:inherit;border-color:transparent;background:transparent;padding:0" onchange="saveDescEdit(this)">{{ task.description|e }}</textarea>
-            {% if task.is_carried or task.assigned_by_name %}<div class="ttags">
-              {% if task.is_carried %}<span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% endif %}
-              {% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}
-            </div>{% endif %}
-          </div>
-          <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
-          <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
-        </div>
-        <div class="trow-meta">
-          <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
-          <label class="carry-fwd-label" title="Uncheck 'Carry forward' on a task to drop it instead of carrying it to tomorrow"{% if task.status=='Done' %} style="display:none"{% endif %}><input type="checkbox" class="carry-fwd-chk" data-id="{{ task.name }}" checked>Carry forward</label>
-          <div class="tmeta-fields">
-            <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-            <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-          </div>
-          <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
-          <label class="remark-toggle repeat-toggle{% if task.status == 'Done' %} show{% endif %}" title="A copy of this task comes back on your next working day, even after you finish it"><input type="checkbox" class="repeat-chk" data-id="{{ task.name }}" {% if task.repeat_next_day %}checked{% endif %} onchange="toggleRepeat(this)">Repeat next day</label>
-          <textarea class="tinp remark-in hidden" data-id="{{ task.name }}" placeholder="Optional remark..." onchange="saveRemarkEdit(this)">{{ (task.remarks or '')|e }}</textarea>
-          <div class="attach-wrap">
-            <label class="attach-btn"><i class="ti ti-paperclip" aria-hidden="true"></i>Attach<input type="file" multiple hidden onchange="uploadTaskFiles(this.files,'{{ task.name }}',this.closest('.attach-wrap').querySelector('.attach-list'));this.value=''"></label>
-            <div class="attach-list" data-id="{{ task.name }}">{% for f in task.attachments %}<span class="attach-chip" data-file="{{ f.name }}">{{ f.file_name|e }}<i class="ti ti-x" aria-hidden="true" onclick="removeTaskAttachment('{{ f.name }}','{{ task.name }}',this.parentElement)"></i></span>{% endfor %}</div>
-          </div>
-        </div>
-      </div>
-      {% endfor %}
-      <div class="pg-add" data-pgid="epg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="addAdhocToProj(this.dataset.pgid,this.dataset.pname)">
-        <i class="ti ti-zap" aria-hidden="true"></i>Add additional task to this project
-      </div>
-    </div>
-  </div>
-  {% endfor %}
-  {% if standalone %}
-  <div style="margin-top:16px">
-    <div class="stlbl"><i class="ti ti-minus" aria-hidden="true"></i>Standalone tasks</div>
-    <div class="standalone-container">
-      {% for task in standalone %}
-      <div class="stask {% if task.is_carried %}carried{% endif %}" data-id="{{ task.name }}">
-        <div class="stask-main">
-          <div class="tck {% if task.status=='Done' %}dn{% endif %}" onclick="toggleCheck(this,'{{ task.name }}')">{% if task.status=='Done' %}<i class="ti ti-check" aria-hidden="true"></i>{% endif %}</div>
-          <div class="tdesc-wrap">
-            <textarea class="tdesc tinp desc-edit {% if task.status=='Done' %}dn{% endif %}" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:34px;line-height:1.45;width:100%;font-family:inherit;border-color:transparent;background:transparent;padding:0" onchange="saveDescEdit(this)">{{ task.description|e }}</textarea>
-            {% if task.is_carried or task.assigned_by_name %}<div class="ttags">
-              {% if task.is_carried %}<span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% endif %}
-              {% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}
-            </div>{% endif %}
-          </div>
-          <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
-          <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
-        </div>
-        <div class="stask-meta">
-          <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
-          <label class="carry-fwd-label" title="Uncheck 'Carry forward' on a task to drop it instead of carrying it to tomorrow"{% if task.status=='Done' %} style="display:none"{% endif %}><input type="checkbox" class="carry-fwd-chk" data-id="{{ task.name }}" checked>Carry forward</label>
-          <div class="tmeta-fields">
-            <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-            <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-          </div>
-          <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
-          <label class="remark-toggle repeat-toggle{% if task.status == 'Done' %} show{% endif %}" title="A copy of this task comes back on your next working day, even after you finish it"><input type="checkbox" class="repeat-chk" data-id="{{ task.name }}" {% if task.repeat_next_day %}checked{% endif %} onchange="toggleRepeat(this)">Repeat next day</label>
-          <textarea class="tinp remark-in hidden" data-id="{{ task.name }}" placeholder="Optional remark..." onchange="saveRemarkEdit(this)">{{ (task.remarks or '')|e }}</textarea>
-          <div class="attach-wrap">
-            <label class="attach-btn"><i class="ti ti-paperclip" aria-hidden="true"></i>Attach<input type="file" multiple hidden onchange="uploadTaskFiles(this.files,'{{ task.name }}',this.closest('.attach-wrap').querySelector('.attach-list'));this.value=''"></label>
-            <div class="attach-list" data-id="{{ task.name }}">{% for f in task.attachments %}<span class="attach-chip" data-file="{{ f.name }}">{{ f.file_name|e }}<i class="ti ti-x" aria-hidden="true" onclick="removeTaskAttachment('{{ f.name }}','{{ task.name }}',this.parentElement)"></i></span>{% endfor %}</div>
-          </div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
   <div id="adhoc-area"></div>
   <div style="height:20px"></div>
 </div>
@@ -3424,7 +3494,7 @@ body > .container { padding-top: 0 !important; }
     {% endif %}
   </div>
   {% endif %}
-  <div class="wl-wrap" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 12px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm);">
+  <div class="wl-wrap" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; margin-bottom: 12px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm); overflow: hidden; box-sizing: border-box;">
     <div>
       <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-clock" aria-hidden="true"></i>Login time *</label>
       <input type="time" id="login_time" value="{{ current_time }}" class="wl-sel" style="width: 100%; height: 38px; padding: 0 12px; cursor: pointer;">
@@ -3463,83 +3533,75 @@ body > .container { padding-top: 0 !important; }
   </div>
   {% else %}
   {% if tasks|length > 0 %}
-  {% if recurring_tasks %}
-  <div style="margin-bottom:8px">
-    <div class="stlbl"><i class="ti ti-refresh" aria-hidden="true"></i>Recurring</div>
-    <div class="standalone-container">
-      {% for task in recurring_tasks %}
-      <div class="stask" data-id="{{ task.name }}">
-        <div class="stask-main">
-          <div style="display:flex;align-items:center;justify-content:center;margin-top:2px"><i class="ti ti-refresh" style="font-size:13px;color:#6366f1" aria-hidden="true"></i></div>
-          <div class="tdesc-wrap">
-            <textarea class="tinp carried-desc" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea><div class="ttags"><span class="ttag ttag-c">Recurs daily</span></div>
+  <div class="tbar" style="margin-bottom:6px"><span class="tbar-t"><i class="ti ti-history" aria-hidden="true"></i>Tasks for today</span></div>
+  <div class="col-hdr"><div class="ch"></div><div class="ch">Task</div><div class="ch">Project / Type</div><div class="ch">Estimated</div><div class="ch"></div><div class="ch"></div></div>
+  <div class="task-stream" id="pre-task-stream">
+    {% for item in stream_items %}
+      {% if item.type == 'project' %}
+        {% set pname = item.project_name %}
+        {% set ptasks = item.tasks %}
+        <div class="pg npg" id="cpg{{ loop.index }}" data-pgid="cpg{{ loop.index }}">
+          <div class="pg-head" onclick="togglePG('cpg{{ loop.index }}')">
+            <span class="drag-grip pg-grip" title="Drag to reorder project" onclick="event.stopPropagation()"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>
+            <div class="pg-ico pi{{ loop.index0 % 6 }}"><i class="ti ti-folder" aria-hidden="true"></i></div>
+            <span class="pg-name">{{ pname|e }}</span>
+            <span class="pg-meta">{{ ptasks|length }} task{% if ptasks|length != 1 %}s{% endif %}</span>
+            <span class="npg-rm" data-pgid="cpg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="event.stopPropagation();delCarriedProject(this.dataset.pname,this.dataset.pgid,this)" title="Delete project and tasks"><i class="ti ti-x" aria-hidden="true"></i></span>
+            <i class="ti ti-chevron-down pg-chev" aria-hidden="true"></i>
           </div>
-          <div class="tmeta-fields" style="margin-top:0">
-            <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+          <input type="hidden" data-pname="cpg{{ loop.index }}" value="{{ pname|e }}">
+          <div class="pg-body" data-tc="cpg{{ loop.index }}">
+            {% for task in ptasks %}
+            <div class="trow" data-id="{{ task.name }}">
+              <div class="trow-main">
+                <span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>
+                <div style="display:flex;align-items:center;justify-content:center;margin-top:2px"><i class="ti ti-history" style="font-size:13px;color:#f59e0b" aria-hidden="true"></i></div>
+                <div class="tdesc-wrap">
+                  <textarea class="tinp carried-desc" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea><div class="ttags"><span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}</div>
+                </div>
+                <div class="tmeta-fields" style="margin-top:0">
+                  <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+                </div>
+                <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
+                <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
+              </div>
+            </div>
+            {% endfor %}
+            <div class="pg-add" onclick="addTaskToPG('cpg{{ loop.index }}')" style="color:#7c3aed;background:#faf5ff;border-top:1px dashed #e9d5ff">
+              <i class="ti ti-plus" aria-hidden="true"></i>Add task to this project
+            </div>
           </div>
-          <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
         </div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
-  <div class="tbar" style="margin-bottom:6px"><span class="tbar-t"><i class="ti ti-history" aria-hidden="true"></i>Carried from previous days</span></div>
-  <div class="col-hdr"><div class="ch"></div><div class="ch">Task</div><div class="ch">Project</div><div class="ch">Estimated</div><div class="ch"></div><div class="ch"></div></div>
-  {% for pname, ptasks in projects.items() %}
-  <div class="pg npg" id="cpg{{ loop.index }}" data-pgid="cpg{{ loop.index }}">
-    <div class="pg-head" onclick="togglePG('cpg{{ loop.index }}')">
-      <div class="pg-ico pi{{ loop.index0 % 6 }}"><i class="ti ti-folder" aria-hidden="true"></i></div>
-      <span class="pg-name">{{ pname|e }}</span>
-      <span class="pg-meta">{{ ptasks|length }} task{% if ptasks|length != 1 %}s{% endif %}</span>
-      <span class="npg-rm" data-pgid="cpg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="event.stopPropagation();delCarriedProject(this.dataset.pname,this.dataset.pgid,this)" title="Delete project and tasks"><i class="ti ti-x" aria-hidden="true"></i></span>
-      <i class="ti ti-chevron-down pg-chev" aria-hidden="true"></i>
-    </div>
-    <input type="hidden" data-pname="cpg{{ loop.index }}" value="{{ pname|e }}">
-    <div class="pg-body" data-tc="cpg{{ loop.index }}">
-      {% for task in ptasks %}
-      <div class="trow" data-id="{{ task.name }}">
-        <div class="trow-main">
-          <div style="display:flex;align-items:center;justify-content:center;margin-top:2px"><i class="ti ti-history" style="font-size:13px;color:#f59e0b" aria-hidden="true"></i></div>
-          <div class="tdesc-wrap">
-            <textarea class="tinp carried-desc" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea><div class="ttags"><span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}</div>
+      {% elif item.type == 'task' %}
+        {% set task = item.task %}
+        <div class="stask {% if task.is_carried %}carried{% endif %} {% if item.is_recurring %}recurring{% endif %}" data-id="{{ task.name }}" style="margin-bottom:12px">
+          <div class="stask-main">
+            <span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>
+            <div style="display:flex;align-items:center;justify-content:center;margin-top:2px">
+              {% if item.is_recurring %}
+                <i class="ti ti-refresh" style="font-size:13px;color:#6366f1" aria-hidden="true"></i>
+              {% else %}
+                <i class="ti ti-history" style="font-size:13px;color:#f59e0b" aria-hidden="true"></i>
+              {% endif %}
+            </div>
+            <div class="tdesc-wrap">
+              <textarea class="tinp carried-desc" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea>
+              <div class="ttags">
+                {% if item.is_recurring %}<span class="ttag ttag-c" style="background:#eef2ff;color:#6366f1;border:1px solid #c7d2fe"><i class="ti ti-refresh" aria-hidden="true"></i>Recurs daily</span>{% endif %}
+                {% if task.is_carried %}<span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% endif %}
+                {% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}
+              </div>
+            </div>
+            <div class="tmeta-fields" style="margin-top:0">
+              <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+            </div>
+            {% if not item.is_recurring %}<div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>{% endif %}
+            <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
           </div>
-          <div class="tmeta-fields" style="margin-top:0">
-            <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-          </div>
-          <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
-          <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
         </div>
-      </div>
-      {% endfor %}
-      <div class="pg-add" onclick="addTaskToPG('cpg{{ loop.index }}')" style="color:#7c3aed;background:#faf5ff;border-top:1px dashed #e9d5ff">
-        <i class="ti ti-plus" aria-hidden="true"></i>Add task to this project
-      </div>
-    </div>
+      {% endif %}
+    {% endfor %}
   </div>
-  {% endfor %}
-  {% if standalone %}
-  <div style="margin-top:8px">
-    <div class="stlbl"><i class="ti ti-minus" aria-hidden="true"></i>Standalone tasks</div>
-    <div class="standalone-container">
-      {% for task in standalone %}
-      <div class="stask carried" data-id="{{ task.name }}">
-        <div class="stask-main">
-          <div style="display:flex;align-items:center;justify-content:center;margin-top:2px"><i class="ti ti-history" style="font-size:13px;color:#f59e0b" aria-hidden="true"></i></div>
-          <div class="tdesc-wrap">
-            <textarea class="tinp carried-desc" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea><div class="ttags"><span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}</div>
-          </div>
-          <div class="tmeta-fields" style="margin-top:0">
-            <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-          </div>
-          <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
-          <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
   {% endif %}
   {% endif %}
   <div class="tbar" style="margin-top:16px;margin-bottom:10px">
@@ -3639,6 +3701,8 @@ body > .container { padding-top: 0 !important; }
 <script src="/assets/st_attendance_tracker/js/whats_new.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
 <script src="/assets/st_attendance_tracker/js/tour.js"></script>
+<script src="/assets/st_attendance_tracker/js/sortable.min.js"></script>
+<script>if(typeof Sortable==='undefined'){document.write('<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"><\/script>');}</script>
 <script>
 var DAILY_CHECKIN_TOUR_STEPS = [
   { element: '.sidebar', popover: { title: 'Get around', description: 'Jump to Recurring Tasks, Task Backlog, Additional Work, and (if you have access) your team or management dashboards.', side: 'right' } },
@@ -4233,20 +4297,21 @@ var pgC=0, tkC=0;
 function addPG() {
   pgC++; var gid='npg'+pgC;
   var d=document.createElement('div'); d.className='npg'; d.dataset.pgid=gid;
-  d.innerHTML='<div class="npg-head"><div class="npg-ico"><i class="ti ti-folder" aria-hidden="true"></i></div>'+
+  d.innerHTML='<div class="npg-head"><span class="drag-grip pg-grip" title="Drag to reorder project" onclick="event.stopPropagation()"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span><div class="npg-ico"><i class="ti ti-folder" aria-hidden="true"></i></div>'+
     '<input class="npg-ni" data-pname="'+gid+'" placeholder="Project name...">'+
     '<span class="npg-rm" onclick="this.closest(\'.npg\').remove();updCounts()" title="Remove project"><i class="ti ti-x" aria-hidden="true"></i></span></div>'+
     '<div class="npg-body" data-tc="'+gid+'"></div>'+
     '<div class="npg-add" onclick="addTaskToPG(\''+gid+'\')"><i class="ti ti-plus" aria-hidden="true"></i>Add task to this project</div>';
   document.getElementById('new-area').appendChild(d);
   addTaskToPG(gid); updCounts();
+  if (typeof initSortables === 'function') initSortables();
   d.querySelector('input[data-pname]').focus();
 }
 function addTaskToPG(gid) {
   tkC++; var tid='nt'+tkC;
   var c=document.querySelector('[data-tc="'+gid+'"]'); if(!c) return;
   var r=document.createElement('div'); r.className='npg-row'; r.dataset.tid=tid;
-  r.innerHTML='<textarea class="npg-ti npg-desc" data-tid="'+tid+'" data-pg="'+gid+'" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit"></textarea>'+
+  r.innerHTML='<span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span><textarea class="npg-ti npg-desc" data-tid="'+tid+'" data-pg="'+gid+'" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit"></textarea>'+
     '<input class="npg-ei" data-tid="'+tid+'" placeholder="e.g. 1h 30m, 45m">'+
     '<span class="npg-trm" onclick="this.closest(\'.npg-row\').remove();updCounts()" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
   var addBtn = c.querySelector('.pg-add, .npg-add');
@@ -4255,11 +4320,12 @@ function addTaskToPG(gid) {
   ta.focus();
   autoResizeTextarea(ta);
   updCounts();
+  if (typeof initSortables === 'function') initSortables();
 }
 function addT() {
   tkC++; var tid='st'+tkC;
   var d=document.createElement('div'); d.className='ns'; d.dataset.stid=tid;
-  d.innerHTML='<div style="flex:1;display:flex;flex-direction:column;gap:8px;">'+
+  d.innerHTML='<span class="drag-grip task-grip" title="Drag to reorder task" style="margin-top:6px"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span><div style="flex:1;display:flex;flex-direction:column;gap:8px;">'+
     '<input class="ns-head" data-tid="'+tid+'" placeholder="Task Name / Project..." style="border:none;border-bottom:1px solid #e2e8f0;border-radius:0;padding:4px 0;font-size:14px;font-weight:600;font-family:inherit;width:100%;background:transparent;outline:none">'+
     '<textarea class="ns-ti ns-desc" data-tid="'+tid+'" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit;width:100%"></textarea></div>'+
     '<input class="ns-ei" data-tid="'+tid+'" placeholder="e.g. 1h 30m, 45m">'+
@@ -4269,6 +4335,7 @@ function addT() {
   ta.focus();
   autoResizeTextarea(ta);
   updCounts();
+  if (typeof initSortables === 'function') initSortables();
 }
 function showWFH(msg, link) {
   var m=document.getElementById('wfh-msg'), l=document.getElementById('wfh-link');
@@ -4303,7 +4370,18 @@ async function submitMorning() {
   var cUp=[];
   document.querySelectorAll('.carried-desc').forEach(function(el){
     var id=el.dataset.id, est=(document.querySelector('.carried-est[data-id="'+id+'"]')||{}).value||'';
-    if(id) cUp.push({name:id,description:el.value,estimated_time:est});
+    var row = el.closest('.trow, .stask');
+    var pName = '';
+    if (row) {
+      var pg = row.closest('.pg, .npg');
+      if (pg) {
+        var pnInput = pg.querySelector('input[data-pname], .npg-ni');
+        var pnSpan = pg.querySelector('.pg-name');
+        if (pnInput && pnInput.value) pName = pnInput.value.trim();
+        else if (pnSpan) pName = pnSpan.textContent.trim();
+      }
+    }
+    if(id) cUp.push({name:id,description:el.value,estimated_time:est,project_name:pName});
   });
   if(newTasks.length+cUp.length===0){ toast('Add at least one task before checking in.','err'); return; }
   var curWL = document.getElementById('wl-sel') ? document.getElementById('wl-sel').value : SEL_WL;
@@ -4332,6 +4410,7 @@ function addAdhoc(){
   var d=document.createElement('div');
   d.className='stask'; d.dataset.adhocid=id;
   d.innerHTML='<div class="stask-main">'+
+    '<span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>'+
     '<div class="tck" onclick="toggleCheck(this,\''+id+'\')"></div>'+
     '<div class="tdesc-wrap">'+
     '<input class="adhoc-head" placeholder="Task Name / Project..." style="border:none;border-bottom:1px solid #e2e8f0;border-radius:0;padding:4px 0;margin-bottom:8px;font-size:14px;font-weight:600;font-family:inherit;width:100%;background:transparent;outline:none">'+
@@ -4354,6 +4433,7 @@ function addAdhoc(){
   autoResizeTextarea(ta);
   updProg();
   markAdhocUnsaved();
+  if (typeof initSortables === 'function') initSortables();
 }
 var projAdC = 0;
 function addAdhocToProj(pgId, projName) {
@@ -4372,6 +4452,7 @@ function addAdhocToProj(pgId, projName) {
   
   row.innerHTML =
     '<div class="trow-main">'+
+    '<span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>'+
     '<div class="tck" onclick="toggleCheck(this,\''+id+'\')"></div>'+
     '<div class="tdesc-wrap"><textarea class="tdesc tinp adhoc-d desc-edit" data-aid="'+id+'" rows="1" placeholder="'+placeholder+'" style="resize:none;min-height:34px;line-height:1.45;width:100%;font-family:inherit;border-color:transparent;background:transparent;padding:0"></textarea>'+
     '<div class="ttags"><span class="ttag ttag-a">Additional</span>' + tagHtml + '</div></div>'+
@@ -4394,6 +4475,7 @@ function addAdhocToProj(pgId, projName) {
   autoResizeTextarea(ta);
   updProg();
   markAdhocUnsaved();
+  if (typeof initSortables === 'function') initSortables();
 }
 var eodPgC = 0;
 function addEodProject() {
@@ -4404,6 +4486,7 @@ function addEodProject() {
   d.id = gid;
   d.innerHTML = 
     '<div class="pg-head" style="cursor:default">' +
+      '<span class="drag-grip pg-grip" title="Drag to reorder project" onclick="event.stopPropagation()"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>' +
       '<div class="pg-ico pi1"><i class="ti ti-folder" aria-hidden="true"></i></div>' +
       '<input class="npg-ni" placeholder="Project name..." data-pname="' + gid + '" style="font-size:14px; font-weight:600; border:none; outline:none; background:transparent; width: 60%; color:var(--text-main)">' +
       '<div class="trm" onclick="delCarriedProject(this.closest(\'.pg\').querySelector(\'.npg-ni\').value, \''+gid+'\', this)" style="margin-left:auto; width:28px; height:28px; display:flex; align-items:center; justify-content:center; cursor:pointer" title="Remove project"><i class="ti ti-x" aria-hidden="true"></i></div>' +
@@ -4420,6 +4503,7 @@ function addEodProject() {
   var input = d.querySelector('input');
   if (input) input.focus();
   addAdhocToProj(gid, '');
+  if (typeof initSortables === 'function') initSortables();
 }
 async function submitEOD(){
   var lo=document.getElementById('logout_time'), lf=document.getElementById('lunch_from'), lt=document.getElementById('lunch_to');
@@ -5619,9 +5703,9 @@ loadEodDraft();
 
 /* ── VIEW TOGGLE (Detailed ↔ Concise) ── */
 var currentView = localStorage.getItem('st_view_mode') || 'detailed';
-// On mobile, default to concise
+// On mobile post-checkin, default to concise if concise table is available
 if (window.innerWidth <= 900 && !localStorage.getItem('st_view_mode')) {
-  currentView = 'concise';
+  currentView = document.getElementById('concise-rows') ? 'concise' : 'detailed';
 }
 
 function setView(mode, btn) {
@@ -5641,6 +5725,9 @@ function setView(mode, btn) {
 function initView() {
   var body = document.querySelector('.body');
   if (!body) return;
+  if (!document.getElementById('concise-rows')) {
+    currentView = 'detailed';
+  }
   body.dataset.view = currentView;
   // Set correct toggle button active
   document.querySelectorAll('.vt-btn').forEach(function(b) {
@@ -5844,6 +5931,135 @@ try {
   updateFilterCounts();
   syncRepeatToggles();
 } catch(e) {}
+
+/* ── TASK & PROJECT DRAG-AND-DROP REORDERING (SortableJS) ── */
+function syncAllTaskOrder() {
+  var ordered = [];
+  var allRows = document.querySelectorAll('.trow[data-id], .stask[data-id]');
+  allRows.forEach(function(row) {
+    var id = row.dataset.id;
+    if (!id) return;
+    var pg = row.closest('.pg, .npg');
+    var pName = '';
+    if (pg) {
+      var nameSpan = pg.querySelector('.pg-name');
+      var nameInput = pg.querySelector('input[data-pname], .npg-ni');
+      if (nameSpan && nameSpan.textContent) pName = nameSpan.textContent.trim();
+      else if (nameInput && nameInput.value) pName = nameInput.value.trim();
+    }
+    ordered.push({ name: id, project_name: pName });
+  });
+
+  if (ordered.length > 0) {
+    frappe.call({
+      method: 'st_attendance_tracker.api.reorder_tasks',
+      args: { ordered_tasks: JSON.stringify(ordered) },
+      freeze: false
+    }).then(function(r) {
+      if (r && r.message && r.message.success) {
+        // Persisted successfully
+      }
+    }).catch(function(err) {
+      console.error('Task reorder sync error:', err);
+    });
+  }
+}
+
+function initSortables() {
+  if (typeof Sortable === 'undefined') return;
+
+  // 1. Unified Task Stream (projects, standalone tasks, recurring tasks)
+  document.querySelectorAll('.task-stream, #pre-task-stream, #post-task-stream, #new-area, .projects-list-wrap').forEach(function(wrap) {
+    if (wrap._sortableInstance) return;
+    wrap._sortableInstance = new Sortable(wrap, {
+      group: 'stream-items',
+      handle: '.drag-grip',
+      draggable: '.pg, .npg, .stask, .ns',
+      animation: 180,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      fallbackTolerance: 3,
+      touchStartThreshold: 3,
+      onEnd: function() {
+        syncAllTaskOrder();
+        if (typeof updCounts === 'function') updCounts();
+        if (typeof updProg === 'function') updProg();
+        if (typeof saveMorningDraft === 'function') saveMorningDraft();
+      },
+      onAdd: function() {
+        syncAllTaskOrder();
+        if (typeof updCounts === 'function') updCounts();
+        if (typeof updProg === 'function') updProg();
+        if (typeof saveMorningDraft === 'function') saveMorningDraft();
+      }
+    });
+  });
+
+  // 2. Tasks inside each project
+  document.querySelectorAll('.pg-body, [data-tc]').forEach(function(body) {
+    if (body._sortableInstance) return;
+    body._sortableInstance = new Sortable(body, {
+      group: 'shared-project-tasks',
+      handle: '.task-grip',
+      draggable: '.trow, .npg-row',
+      filter: '.pg-add, .npg-add',
+      preventOnFilter: false,
+      animation: 180,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      fallbackTolerance: 3,
+      touchStartThreshold: 3,
+      onEnd: function() {
+        syncAllTaskOrder();
+        if (typeof updCounts === 'function') updCounts();
+        if (typeof updProg === 'function') updProg();
+        if (typeof saveMorningDraft === 'function') saveMorningDraft();
+        if (typeof currentView !== 'undefined' && currentView === 'concise' && typeof buildConciseTable === 'function') {
+          buildConciseTable();
+        }
+      },
+      onAdd: function() {
+        syncAllTaskOrder();
+        if (typeof updCounts === 'function') updCounts();
+        if (typeof updProg === 'function') updProg();
+        if (typeof saveMorningDraft === 'function') saveMorningDraft();
+        if (typeof currentView !== 'undefined' && currentView === 'concise' && typeof buildConciseTable === 'function') {
+          buildConciseTable();
+        }
+      }
+    });
+  });
+
+  // 3. Standalone & recurring tasks container
+  document.querySelectorAll('.standalone-container').forEach(function(container) {
+    if (container._sortableInstance) return;
+    container._sortableInstance = new Sortable(container, {
+      group: 'stream-items',
+      handle: '.task-grip',
+      draggable: '.stask, .ns',
+      animation: 180,
+      ghostClass: 'sortable-ghost',
+      chosenClass: 'sortable-chosen',
+      dragClass: 'sortable-drag',
+      fallbackTolerance: 3,
+      touchStartThreshold: 3,
+      onEnd: function() {
+        syncAllTaskOrder();
+        if (typeof updCounts === 'function') updCounts();
+        if (typeof updProg === 'function') updProg();
+        if (typeof saveMorningDraft === 'function') saveMorningDraft();
+      }
+    });
+  });
+}
+
+try {
+  initSortables();
+} catch(e) {
+  console.error('Init sortables error:', e);
+}
 
 </script>
 <script src="/assets/st_attendance_tracker/js/st_classic.js?v=9" data-new="/daily-checkin"></script>

@@ -10,7 +10,7 @@ POST_ONLY = [
     "delete_backlog_item", "push_task_to_backlog", "pull_backlog_item_to_today",
     "submit_morning_log", "submit_eod_log", "autosave_eod_progress", "add_adhoc_tasks",
     "delete_carried_task", "move_task_to_backlog", "delete_carried_project",
-    "reset_morning_checkin", "update_half_day_session",
+    "reset_morning_checkin", "update_half_day_session", "reorder_tasks",
 ]
 
 

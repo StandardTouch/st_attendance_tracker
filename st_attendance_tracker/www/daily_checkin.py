@@ -92,8 +92,9 @@ def get_context(context):
         is_half_day_leave = False
 
 
-    # Always load tasks for today — needed for pre-checkin carried display
-    tasks = [_task_entry_dict(row, date) for row in work_log.tasks] if work_log else []
+    # Always load tasks for today — sorted by priority sequence and idx
+    raw_tasks = sorted(work_log.tasks, key=lambda r: (r.sequence or 0, r.idx or 0)) if work_log else []
+    tasks = [_task_entry_dict(row, date) for row in raw_tasks]
     _attach_task_files(tasks)
 
     for task in tasks:
@@ -125,11 +126,10 @@ def get_context(context):
         lunch_to_val    = _to_ampm(work_log.lunch_to)
         working_hours_val = _format_hours(work_log.working_hours) or "0h"
 
-    # Recurring tasks get their own section at the top, not scattered into
-    # whichever project they happen to belong to.
+    # Recurring tasks get their own section for legacy sidebar counters
     recurring_tasks = [t for t in tasks if t.get("task_type") == "Recurring"]
 
-    # Group the rest by project
+    # Group projects and standalone for legacy counters/sidebar
     projects = {}
     standalone = []
     for task in tasks:
@@ -142,6 +142,32 @@ def get_context(context):
             projects[pname].append(task)
         else:
             standalone.append(task)
+
+    # Build unified stream_items preserving user's exact sequence order
+    # Interleaves standalone tasks, recurring tasks, and project groups exactly as prioritized
+    stream_items = []
+    project_items = {}
+    for task in tasks:
+        pname = (task.get("project_name") or "").strip()
+        if pname:
+            if pname not in project_items:
+                proj_data = {
+                    "type": "project",
+                    "project_name": pname,
+                    "tasks": [task],
+                    "min_sequence": task.get("sequence") or 0
+                }
+                project_items[pname] = proj_data
+                stream_items.append(proj_data)
+            else:
+                project_items[pname]["tasks"].append(task)
+        else:
+            stream_items.append({
+                "type": "task",
+                "task": task,
+                "is_recurring": task.get("task_type") == "Recurring",
+                "sequence": task.get("sequence") or 0
+            })
 
     # Team Leader via reports_to OR Employee Department Assignment — matches
     # the access gate on /team-dashboard and the get_team_dashboard API.
@@ -228,6 +254,7 @@ def get_context(context):
     context.is_checked_in = bool(morning_log)
     context.eod_done = bool(eod_log)
     context.tasks = tasks
+    context.stream_items = stream_items
     context.projects = projects
     context.standalone = standalone
     context.recurring_tasks = recurring_tasks

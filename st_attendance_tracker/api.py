@@ -2323,13 +2323,14 @@ def submit_morning_log(new_tasks, login_time=None, carried_updates=None, work_lo
     if not tasks and carried_count == 0:
         frappe.throw("Please add at least one planned task before checking in.")
 
-    # Update carried task descriptions/estimates if employee edited them
+    # Update carried task descriptions/estimates if employee edited them, preserving reordered sequence
     rows_by_name = {row.name: row for row in work_log.tasks if row.name}
-    for c in carried:
+    for idx, c in enumerate(carried, start=1):
         task_name = c.get("name")
         if not task_name:
             continue
         row = _resolve_task_row(rows_by_name, task_name, work_log, employee.name, "submit_morning_log")
+        row.sequence = idx * 10
         if (c.get("description") or "").strip():
             row.description = c["description"].strip()
         if c.get("estimated_time") is not None:
@@ -2358,8 +2359,10 @@ def submit_morning_log(new_tasks, login_time=None, carried_updates=None, work_lo
         row.status = "Pending"
         row.estimated_time = t.get("estimated_time", "")
         row.project_name = (t.get("project_name") or "").strip()
-        row.sequence = sequence_base + i + 1
+        row.sequence = sequence_base + (i + 1) * 10
         new_rows_with_attachments.append((row, t.get("attachment_names")))
+
+    work_log.tasks.sort(key=lambda r: (r.sequence or 0, r.idx or 0))
 
     actual_login = login_time or now_datetime().strftime("%H:%M:%S")
     if re.fullmatch(r"\d{2}:\d{2}", str(actual_login)):
@@ -2982,6 +2985,49 @@ def delete_carried_task(name):
     _save_work_log(work_log)
     frappe.db.commit()
     return {"success": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def reorder_tasks(ordered_tasks):
+    """Persist new top-to-bottom arrangement of tasks on the caller's active Daily Work Log.
+
+    ordered_tasks: JSON list of {"name": task_name, "project_name": Optional[str]}
+                   or list of task_name strings.
+    """
+    employee = _get_employee()
+    items = json.loads(ordered_tasks) if isinstance(ordered_tasks, str) else (ordered_tasks or [])
+    if not items:
+        return {"success": True}
+
+    frappe.db.sql("select name from `tabEmployee` where name = %s for update", (employee.name,))
+
+    date = _resolve_active_checkin_date(employee.name)
+    if not isinstance(date, str):
+        date = frappe.utils.getdate(date).strftime("%Y-%m-%d")
+
+    work_log = _get_work_log(employee.name, date)
+    if not work_log:
+        return {"success": True}
+    if work_log.eod_submitted:
+        frappe.throw("Cannot reorder tasks after checkout has been submitted.", frappe.ValidationError)
+
+    task_map = {row.name: row for row in work_log.tasks if row.name}
+
+    for rank, it in enumerate(items, start=1):
+        task_name = it.get("name") if isinstance(it, dict) else it
+        row = task_map.get(task_name)
+        if not row:
+            continue
+        row.sequence = rank * 10
+        row.idx = rank
+        if isinstance(it, dict) and "project_name" in it:
+            row.project_name = (it["project_name"] or "").strip()
+
+    work_log.tasks.sort(key=lambda r: (r.sequence or 0, r.idx or 0))
+    _save_work_log(work_log)
+    frappe.db.commit()
+    return {"success": True}
+
 
 
 @frappe.whitelist(methods=["POST"])
