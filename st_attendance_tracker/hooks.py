@@ -5,6 +5,17 @@ app_description = "Daily Attendance & Task Management for ERPNext v15"
 app_email = "ameer@standardtouch.com"
 app_license = "MIT"
 
+# Tile on the /desk apps screen; only users with an active Employee record see it.
+add_to_apps_screen = [
+    {
+        "name": "st_attendance_tracker",
+        "logo": "/assets/st_attendance_tracker/images/st_attendance_logo_v2.svg",
+        "title": "Daily Check-in",
+        "route": "/daily-checkin",
+        "has_permission": "st_attendance_tracker.ui_shell.has_employee_record",
+    }
+]
+
 # ── Desk branding polish (spacing/radius/font only, no color changes) ─────────
 app_include_css = ["/assets/st_attendance_tracker/css/branding.css"]
 app_include_js = ["/assets/st_attendance_tracker/js/st_attendance_tracker.js"]
@@ -76,4 +87,5 @@ website_route_rules = [
     {"from_route": "/team-dashboard-classic",       "to_route": "team_dashboard_classic"},
     {"from_route": "/management-dashboard-classic", "to_route": "management_dashboard_classic"},
     {"from_route": "/management-report-classic",    "to_route": "management_report_classic"},
+    {"from_route": "/no-employee-access",           "to_route": "no_employee_access"},
 ]

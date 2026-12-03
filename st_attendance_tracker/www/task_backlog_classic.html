@@ -3053,7 +3053,7 @@ body > .container { padding-top: 0 !important; }
 }
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 {% endblock %}
 {% block page_content %}
 <div class="app">
@@ -3161,8 +3161,8 @@ function renderCard(row){
         (tags ? '<div class="ttags">' + tags + '</div>' : '') +
       '</div>' +
       '<div style="display:flex;align-items:center;gap:2px;flex-shrink:0">' +
-        '<button class="c-action" title="Add to today" onclick="pullToToday(\'' + esc(row.name) + '\')"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>' +
-        '<div class="trm" onclick="deleteTask(\'' + esc(row.name) + '\')" title="Delete"><i class="ti ti-trash" aria-hidden="true"></i></div>' +
+        '<button type="button" class="c-action" title="Add to today" aria-label="Add to today" onclick="pullToToday(\'' + esc(row.name) + '\')"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>' +
+        '<button type="button" class="trm" onclick="deleteTask(\'' + esc(row.name) + '\')" title="Delete" aria-label="Delete task"><i class="ti ti-trash" aria-hidden="true"></i></button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -3286,9 +3286,9 @@ function addBacklogPG(){
   var d = document.createElement('div'); d.className = 'npg'; d.dataset.pgid = gid;
   d.innerHTML = '<div class="npg-head"><div class="npg-ico"><i class="ti ti-folder" aria-hidden="true"></i></div>' +
     '<input class="npg-ni" data-pname="' + gid + '" placeholder="Project name...">' +
-    '<span class="npg-rm" onclick="removeBacklogGroup(this)" title="Remove project"><i class="ti ti-x" aria-hidden="true"></i></span></div>' +
+    '<button type="button" class="npg-rm" onclick="removeBacklogGroup(this)" title="Remove project" aria-label="Remove project"><i class="ti ti-x" aria-hidden="true"></i></button></div>' +
     '<div class="npg-body" data-tc="' + gid + '"></div>' +
-    '<div class="npg-add" onclick="addTaskToBacklogPG(\'' + gid + '\')"><i class="ti ti-plus" aria-hidden="true"></i>Add task to this project</div>';
+    '<button type="button" class="npg-add" onclick="addTaskToBacklogPG(\'' + gid + '\')"><i class="ti ti-plus" aria-hidden="true"></i>Add task to this project</button>';
   document.getElementById('bl-new-area').appendChild(d);
   addTaskToBacklogPG(gid);
   d.querySelector('input[data-pname]').focus();
@@ -3300,7 +3300,7 @@ function addTaskToBacklogPG(gid){
   var r = document.createElement('div'); r.className = 'npg-row'; r.dataset.tid = tid;
   r.innerHTML = '<textarea class="npg-ti npg-desc" data-tid="' + tid + '" data-pg="' + gid + '" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit"></textarea>' +
     '<input class="npg-ei" data-tid="' + tid + '" placeholder="e.g. 1h 30m, 45m">' +
-    '<span class="npg-trm" onclick="removeBacklogRow(this)" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
+    '<button type="button" class="npg-trm" onclick="removeBacklogRow(this)" title="Remove task" aria-label="Remove task"><i class="ti ti-x" aria-hidden="true"></i></button>';
   var addBtn = c.querySelector('.npg-add');
   if (addBtn && addBtn.parentElement === c) c.insertBefore(r, addBtn); else c.appendChild(r);
   var ta = r.querySelector('textarea');
@@ -3316,7 +3316,7 @@ function addBacklogT(){
     '<input class="ns-head" data-tid="' + tid + '" placeholder="Task Name / Project..." style="border:none;border-bottom:1px solid #e2e8f0;border-radius:0;padding:4px 0;font-size:14px;font-weight:600;font-family:inherit;width:100%;background:transparent;outline:none">' +
     '<textarea class="ns-ti ns-desc" data-tid="' + tid + '" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit;width:100%"></textarea></div>' +
     '<input class="ns-ei" data-tid="' + tid + '" placeholder="e.g. 1h 30m, 45m">' +
-    '<span class="ns-rm" onclick="removeBacklogRow(this)" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
+    '<button type="button" class="ns-rm" onclick="removeBacklogRow(this)" title="Remove task" aria-label="Remove task"><i class="ti ti-x" aria-hidden="true"></i></button>';
   document.getElementById('bl-new-area').appendChild(d);
   var ta = d.querySelector('textarea');
   ta.focus();
@@ -3414,6 +3414,6 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 <script src="/assets/st_attendance_tracker/js/st_classic.js?v=9" data-new="/task-backlog"></script>
 {% endblock %}

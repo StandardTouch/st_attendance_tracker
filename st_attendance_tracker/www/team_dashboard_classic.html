@@ -1018,11 +1018,11 @@ body {
 }
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 {% endblock %}
 {% block page_content %}
 {% from "st_attendance_tracker/templates/macros/classic_shell.html" import classic_nav, classic_sidebar, classic_mobnav %}
-{{ classic_nav(employee, 'Team Dashboard', "STTour.start('team_dashboard_v1', TEAM_DASHBOARD_TOUR_STEPS)", '/team-leader-guide', None) }}
+{{ classic_nav(employee, 'Team Dashboard', "STTour.start('team_dashboard_v1', TEAM_DASHBOARD_TOUR_STEPS)", '/docs', None) }}
 <div class="cols cols-2">
 {{ classic_sidebar(st_shell, employee, 'team', {'recurring': recurring_count|default(0), 'backlog': backlog_count|default(0)}) }}
 <main class="main">
@@ -1031,7 +1031,7 @@ body {
     <div class="hero-top">
       <div>
         <div class="hero-eye">Team dashboard</div>
-        <div class="hero-title">{{ employee.employee_name }}</div>
+        <h1 class="hero-title" style="margin:0;">{{ employee.employee_name }}</h1>
         <div class="hero-sub">{{ employee.department or 'No department' }} &nbsp;·&nbsp; Team Leader</div>
       </div>
       <div class="hero-date">
@@ -1050,12 +1050,12 @@ body {
   <div class="grid">
     <div>
       <div class="filter-bar">
-        <span class="fc on" data-f="all">All</span>
-        <span class="fc" data-f="checked_in">Checked in</span>
-        <span class="fc" data-f="late">Late</span>
-        <span class="fc" data-f="missing">Missing</span>
-        <span class="fc" data-f="on_leave">On leave</span>
-        <span class="fc" data-f="eod_done">Checkout done</span>
+        <button type="button" class="fc on" data-f="all">All</button>
+        <button type="button" class="fc" data-f="checked_in">Checked in</button>
+        <button type="button" class="fc" data-f="late">Late</button>
+        <button type="button" class="fc" data-f="missing">Missing</button>
+        <button type="button" class="fc" data-f="on_leave">On leave</button>
+        <button type="button" class="fc" data-f="eod_done">Checkout done</button>
       </div>
       <div id="member-list"><div id="loading"><i class="ti ti-loader" style="font-size:22px;animation:spin .7s linear infinite" aria-hidden="true"></i><br><br>Loading team data...</div></div>
     </div>
@@ -1629,6 +1629,6 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 <script src="/assets/st_attendance_tracker/js/st_classic.js?v=9" data-new="/team-dashboard"></script>
 {% endblock %}

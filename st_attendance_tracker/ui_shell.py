@@ -9,6 +9,11 @@ import frappe
 
 from st_attendance_tracker.api import _is_team_leader
 
+def has_employee_record():
+    """Apps-screen tile gate: the check-in pages need an active Employee linked to the user."""
+    return bool(frappe.db.exists("Employee", {"user_id": frappe.session.user, "status": "Active"}))
+
+
 # (key, label, route, tabler icon, audience)
 NAV_ITEMS = (
     ("checkin", "Daily Check-in", "/daily-checkin", "ti-calendar-check", "all"),
@@ -110,3 +115,26 @@ def redirect_for_design():
         return
     frappe.local.flags.redirect_location = target
     raise frappe.Redirect
+
+
+def require_active_employee(fields=None):
+    """Return the active Employee record for the current user, or redirect (HR/Management -> dashboard, others -> /no-employee-access)."""
+    if not fields:
+        fields = ["name", "employee_name", "department"]
+    employee = frappe.db.get_value(
+        "Employee",
+        {"user_id": frappe.session.user, "status": "Active"},
+        fields,
+        as_dict=True,
+    )
+    if not employee:
+        frappe.local.flags.redirect_location = no_employee_landing()
+        raise frappe.Redirect
+    return employee
+
+
+def no_employee_landing():
+    """Where a user without an active Employee goes: HR/Management have a dashboard, others a notice."""
+    if {"HR Manager", "Management"} & set(frappe.get_roles(frappe.session.user)):
+        return "/management-dashboard"
+    return "/no-employee-access"

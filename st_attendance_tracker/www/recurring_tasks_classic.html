@@ -557,7 +557,7 @@ body { padding-top: 0 !important; }
 .pd-item i { font-size: 15px; color: #64748b; }
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 {% endblock %}
 {% block page_content %}
 {% from "st_attendance_tracker/templates/macros/classic_shell.html" import classic_nav, classic_sidebar, classic_mobnav %}
@@ -583,7 +583,7 @@ body { padding-top: 0 !important; }
 </div>
 
 <div class="rt-ov" id="rt-ov">
-  <div class="rt-mo">
+  <div class="rt-mo" role="dialog" aria-modal="true" aria-labelledby="rt-modal-title">
     <div class="rt-mt" id="rt-modal-title">Add recurring task</div>
     <div class="rt-err" id="rt-err"></div>
     <div class="rt-field">
@@ -809,6 +809,6 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 <script src="/assets/st_attendance_tracker/js/st_classic.js?v=9" data-new="/recurring-tasks"></script>
 {% endblock %}

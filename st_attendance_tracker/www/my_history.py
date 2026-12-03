@@ -1,6 +1,6 @@
 import frappe
 from frappe.utils import today
-from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design
+from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design, require_active_employee
 
 
 def get_context(context):
@@ -10,15 +10,7 @@ def get_context(context):
 
     redirect_for_design()
 
-    employee = frappe.db.get_value(
-        "Employee", {"user_id": frappe.session.user, "status": "Active"},
-        ["name", "employee_name", "department"], as_dict=True,
-    )
-    if not employee:
-        frappe.throw(
-            "Your account is not linked to an Employee record. "
-            "Please contact HR."
-        )
+    employee = require_active_employee()
 
     context.no_cache = 1
     context.employee = employee

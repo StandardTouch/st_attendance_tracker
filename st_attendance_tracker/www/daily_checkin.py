@@ -1,6 +1,6 @@
 import frappe
 
-from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design
+from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design, require_active_employee
 from frappe.utils import today, now_datetime, getdate, get_datetime
 from st_attendance_tracker.api import (
     _to_hhmm, _to_ampm, _format_hours, _is_half_day_leave_today, _is_team_leader,
@@ -32,17 +32,9 @@ def get_context(context):
         raise frappe.Redirect
     is_hr_manager = "HR Manager" in user_roles
 
-    employee = frappe.db.get_value(
-        "Employee",
-        {"user_id": frappe.session.user, "status": "Active"},
-        ["name", "employee_name", "department", "reports_to", "work_type"],
-        as_dict=True,
+    employee = require_active_employee(
+        ["name", "employee_name", "department", "reports_to", "work_type"]
     )
-    if not employee:
-        frappe.throw(
-            "Your account is not linked to an Employee record. "
-            "Please contact HR or System Administrator."
-        )
 
     actual_today = today()
     date = _resolve_active_checkin_date(employee.name)

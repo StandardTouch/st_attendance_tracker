@@ -3157,7 +3157,7 @@ body > .container { padding-top: 0 !important; }
 }
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 {% endblock %}
 {% block page_content %}
 {% from "st_attendance_tracker/templates/macros/classic_shell.html" import classic_nav, classic_sidebar, classic_mobnav %}
@@ -3172,7 +3172,7 @@ body > .container { padding-top: 0 !important; }
       <div style="width:80px; height:6px; background:hsl(210, 40%, 94%); border-radius:999px; overflow:hidden;">
         <div id="tnav-pb-fill" style="height:100%; background:linear-gradient(90deg, var(--success), hsl(150, 84%, 45%)); width:0%; transition:width 0.4s;"></div>
       </div>
-      <span id="tnav-pb-n" style="font-size:12px; font-weight:800; font-family:'Plus Jakarta Sans', sans-serif;" title="Tasks Completed">0/0</span>
+      <span id="tnav-pb-n" style="font-size:12px; font-weight:800; font-family:'Plus Jakarta Sans', sans-serif;" title="Tasks Completed">{{ done_count }}/{{ total_count }}</span>
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Net</span>
         <span id="tnav-pb-nh" style="font-size:13px; font-weight:800; font-family:'Plus Jakarta Sans', sans-serif; color:var(--primary);">0h 0m</span>
@@ -3186,7 +3186,7 @@ body > .container { padding-top: 0 !important; }
       <a href="/my-history-classic" class="tnav-btn tnav-btn-history"><i class="ti ti-history" aria-hidden="true"></i>History</a>
       <button type="button" class="tnav-btn" onclick="STTour.start('daily_checkin_v1', DAILY_CHECKIN_TOUR_STEPS)"><i class="ti ti-map-2" aria-hidden="true"></i>Tour</button>
       <div class="wn-bell-wrap" id="wn-mount"></div>
-      <div class="tnav-av" onclick="toggleProfileDropdown(event)" style="cursor:pointer;" title="Account Options">{{ employee.employee_name[:2].upper() }}</div>
+      <button type="button" class="tnav-av" aria-haspopup="true" aria-expanded="false" aria-controls="profile-dropdown" onclick="toggleProfileDropdown(event)" style="cursor:pointer;" title="Account Options" aria-label="Account Options">{{ employee.employee_name[:2].upper() }}</button>
       <div class="profile-dropdown" id="profile-dropdown">
         <a href="/app/employee/{{ employee.name }}" class="pd-item"><i class="ti ti-user" aria-hidden="true"></i>My Profile</a>
         <a href="/app" class="pd-item"><i class="ti ti-layout-dashboard" aria-hidden="true"></i>Switch to Desk</a>
@@ -3413,8 +3413,8 @@ body > .container { padding-top: 0 !important; }
                 <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
                 <label class="carry-fwd-label" title="Uncheck 'Carry forward' on a task to drop it instead of carrying it to tomorrow"{% if task.status=='Done' %} style="display:none"{% endif %}><input type="checkbox" class="carry-fwd-chk" data-id="{{ task.name }}" checked>Carry forward</label>
                 <div class="tmeta-fields">
-                  <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-                  <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+                  <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m"></div>
+                  <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m"></div>
                 </div>
                 <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
                 <label class="remark-toggle repeat-toggle{% if task.status == 'Done' %} show{% endif %}" title="A copy of this task comes back on your next working day, even after you finish it"><input type="checkbox" class="repeat-chk" data-id="{{ task.name }}" {% if task.repeat_next_day %}checked{% endif %} onchange="toggleRepeat(this)">Repeat next day</label>
@@ -3452,8 +3452,8 @@ body > .container { padding-top: 0 !important; }
             <select class="tsel" data-id="{{ task.name }}" onchange="onSel(this)"><option value="Done" {% if task.status=='Done' %}selected{% endif %}>Completed</option><option value="In Progress" {% if task.status=='In Progress' %}selected{% endif %}>In Progress</option><option value="Pending" {% if task.status=='Pending' %}selected{% endif %}>Pending</option></select>
             {% if not item.is_recurring %}<label class="carry-fwd-label" title="Uncheck 'Carry forward' on a task to drop it instead of carrying it to tomorrow"{% if task.status=='Done' %} style="display:none"{% endif %}><input type="checkbox" class="carry-fwd-chk" data-id="{{ task.name }}" checked>Carry forward</label>{% endif %}
             <div class="tmeta-fields">
-              <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
-              <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+              <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp est-in" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m"></div>
+              <div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp act-in" data-id="{{ task.name }}" value="{{ (task.actual_time_display or '')|e }}" placeholder="e.g. 1h 30m"></div>
             </div>
             <label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>
             <label class="remark-toggle repeat-toggle{% if task.status == 'Done' %} show{% endif %}" title="A copy of this task comes back on your next working day, even after you finish it"><input type="checkbox" class="repeat-chk" data-id="{{ task.name }}" {% if task.repeat_next_day %}checked{% endif %} onchange="toggleRepeat(this)">Repeat next day</label>
@@ -3496,23 +3496,23 @@ body > .container { padding-top: 0 !important; }
   {% endif %}
   <div class="wl-wrap" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; margin-bottom: 12px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm); overflow: hidden; box-sizing: border-box;">
     <div>
-      <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-clock" aria-hidden="true"></i>Login time *</label>
+      <label for="login_time" class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-clock" aria-hidden="true"></i>Login time *</label>
       <input type="time" id="login_time" value="{{ current_time }}" class="wl-sel" style="width: 100%; height: 38px; padding: 0 12px; cursor: pointer;">
     </div>
     <div>
-      <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-map-pin" aria-hidden="true"></i>Work location</label>
+      <label for="wl-sel" class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-map-pin" aria-hidden="true"></i>Work location</label>
       <select id="wl-sel" class="wl-sel" onchange="onWLChange()" style="width: 100%; height: 38px;"></select>
     </div>
     {% if is_half_day_leave %}
     <div>
-      <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>Half-day session</label>
+      <label for="hd-session-sel" class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>Half-day session</label>
       <select id="hd-session-sel" class="wl-sel" onchange="onHDSessionChange()" style="width: 100%; height: 38px;">
         <option value="First Half">First Half</option>
         <option value="Second Half">Second Half</option>
       </select>
     </div>
     {% endif %}
-    <div style="grid-column: 1 / -1; margin-top: -8px;">
+    <div style="grid-column: 1 / -1; margin-top: 0;">
       <span id="wl-note" class="wl-note"></span>
     </div>
     {% if is_half_day_leave %}
@@ -3533,7 +3533,7 @@ body > .container { padding-top: 0 !important; }
   </div>
   {% else %}
   {% if tasks|length > 0 %}
-  <div class="tbar" style="margin-bottom:6px"><span class="tbar-t"><i class="ti ti-history" aria-hidden="true"></i>Tasks for today</span></div>
+  <div class="tbar" style="margin-bottom:6px"><h1 class="tbar-t" style="margin:0;"><i class="ti ti-history" aria-hidden="true"></i>Tasks for today</h1></div>
   <div class="col-hdr"><div class="ch"></div><div class="ch">Task</div><div class="ch">Project / Type</div><div class="ch">Estimated</div><div class="ch"></div><div class="ch"></div></div>
   <div class="task-stream" id="pre-task-stream">
     {% for item in stream_items %}
@@ -3541,12 +3541,12 @@ body > .container { padding-top: 0 !important; }
         {% set pname = item.project_name %}
         {% set ptasks = item.tasks %}
         <div class="pg npg" id="cpg{{ loop.index }}" data-pgid="cpg{{ loop.index }}">
-          <div class="pg-head" onclick="togglePG('cpg{{ loop.index }}')">
+          <div class="pg-head" role="button" tabindex="0" aria-expanded="true" onclick="togglePG('cpg{{ loop.index }}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();togglePG('cpg{{ loop.index }}');}">
             <span class="drag-grip pg-grip" title="Drag to reorder project" onclick="event.stopPropagation()"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>
             <div class="pg-ico pi{{ loop.index0 % 6 }}"><i class="ti ti-folder" aria-hidden="true"></i></div>
             <span class="pg-name">{{ pname|e }}</span>
             <span class="pg-meta">{{ ptasks|length }} task{% if ptasks|length != 1 %}s{% endif %}</span>
-            <span class="npg-rm" data-pgid="cpg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="event.stopPropagation();delCarriedProject(this.dataset.pname,this.dataset.pgid,this)" title="Delete project and tasks"><i class="ti ti-x" aria-hidden="true"></i></span>
+            <button type="button" class="npg-rm" data-pgid="cpg{{ loop.index }}" data-pname="{{ pname|e }}" onclick="event.stopPropagation();delCarriedProject(this.dataset.pname,this.dataset.pgid,this)" title="Delete project and tasks" aria-label="Delete project {{ pname|e }}"><i class="ti ti-x" aria-hidden="true"></i></button>
             <i class="ti ti-chevron-down pg-chev" aria-hidden="true"></i>
           </div>
           <input type="hidden" data-pname="cpg{{ loop.index }}" value="{{ pname|e }}">
@@ -3557,19 +3557,19 @@ body > .container { padding-top: 0 !important; }
                 <span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span>
                 <div style="display:flex;align-items:center;justify-content:center;margin-top:2px"><i class="ti ti-history" style="font-size:13px;color:#f59e0b" aria-hidden="true"></i></div>
                 <div class="tdesc-wrap">
-                  <textarea class="tinp carried-desc" data-id="{{ task.name }}" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea><div class="ttags"><span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}</div>
+                  <textarea class="tinp carried-desc" data-id="{{ task.name }}" aria-label="Task description" rows="1" style="resize:none;min-height:32px;line-height:1.4;width:100% ">{{ task.description|e }}</textarea><div class="ttags"><span class="ttag ttag-c">Carried</span>{% if task.days_pending > 0 %}<span class="ttag ttag-d">Day {{ task.days_pending }}</span>{% endif %}{% if task.assigned_by_name %}<span class="ttag ttag-assigned"><i class="ti ti-user-plus" aria-hidden="true"></i>Assigned by {{ task.assigned_by_name|e }}</span>{% endif %}</div>
                 </div>
                 <div class="tmeta-fields" style="margin-top:0">
-                  <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+                  <div class="tmeta-field"><label for="est-{{ task.name }}">Est.</label><input type="text" id="est-{{ task.name }}" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m"></div>
                 </div>
-                <div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>
-                <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
+                <button type="button" class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog" aria-label="Move task to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></button>
+                <button type="button" class="trm" onclick="delCarried('{{ task.name }}',this)" title="Remove task" aria-label="Remove task"><i class="ti ti-x" aria-hidden="true"></i></button>
               </div>
             </div>
             {% endfor %}
-            <div class="pg-add" onclick="addTaskToPG('cpg{{ loop.index }}')" style="color:#7c3aed;background:#faf5ff;border-top:1px dashed #e9d5ff">
+            <button type="button" class="pg-add" onclick="addTaskToPG('cpg{{ loop.index }}')">
               <i class="ti ti-plus" aria-hidden="true"></i>Add task to this project
-            </div>
+            </button>
           </div>
         </div>
       {% elif item.type == 'task' %}
@@ -3593,7 +3593,7 @@ body > .container { padding-top: 0 !important; }
               </div>
             </div>
             <div class="tmeta-fields" style="margin-top:0">
-              <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m, 45m"></div>
+              <div class="tmeta-field"><label>Est.</label><input type="text" class="tinp carried-est" data-id="{{ task.name }}" value="{{ (task.estimated_time_display or '')|e }}" placeholder="e.g. 1h 30m"></div>
             </div>
             {% if not item.is_recurring %}<div class="trm" onclick="moveToBacklog('{{ task.name }}',this)" title="Move to backlog"><i class="ti ti-list-details" aria-hidden="true"></i></div>{% endif %}
             <div class="trm" onclick="delCarried('{{ task.name }}',this)"><i class="ti ti-x" aria-hidden="true"></i></div>
@@ -3624,7 +3624,7 @@ body > .container { padding-top: 0 !important; }
 </main>
 <aside class="rp">
   <div class="rp-sec">
-    <div class="rp-t"><i class="ti ti-chart-bar" aria-hidden="true"></i>Today's summary</div>
+    <h2 class="rp-t" style="margin:0 0 12px 0;"><i class="ti ti-chart-bar" aria-hidden="true"></i>Today's summary</h2>
     <div class="sg">
       <div class="sc"><div class="sc-n g" id="ts-done">{{ done_count }}</div><div class="sc-l">Completed</div></div>
       <div class="sc"><div class="sc-n a" id="ts-prog">{{ tasks|selectattr("status","equalto","In Progress")|list|length }}</div><div class="sc-l">In progress</div></div>
@@ -3635,7 +3635,7 @@ body > .container { padding-top: 0 !important; }
 
   {% if projects %}
   <div class="rp-sec">
-    <div class="rp-t"><i class="ti ti-trending-up" aria-hidden="true"></i>Project progress</div>
+    <h2 class="rp-t" style="margin:0 0 12px 0;"><i class="ti ti-trending-up" aria-hidden="true"></i>Project progress</h2>
     {% set pclr = ['var(--primary)','#7c3aed','#10b981','#f59e0b','#3b82f6','#0d9488'] %}
     {% for pname, ptasks in projects.items() %}
     {% set pdone = ptasks|selectattr("status","equalto","Done")|list|length %}
@@ -4305,19 +4305,19 @@ function addPG() {
   document.getElementById('new-area').appendChild(d);
   addTaskToPG(gid); updCounts();
   if (typeof initSortables === 'function') initSortables();
-  d.querySelector('input[data-pname]').focus();
+  if (!restoringMorningDraft) d.querySelector('input[data-pname]').focus();
 }
 function addTaskToPG(gid) {
   tkC++; var tid='nt'+tkC;
   var c=document.querySelector('[data-tc="'+gid+'"]'); if(!c) return;
   var r=document.createElement('div'); r.className='npg-row'; r.dataset.tid=tid;
   r.innerHTML='<span class="drag-grip task-grip" title="Drag to reorder task"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span><textarea class="npg-ti npg-desc" data-tid="'+tid+'" data-pg="'+gid+'" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit"></textarea>'+
-    '<input class="npg-ei" data-tid="'+tid+'" placeholder="e.g. 1h 30m, 45m">'+
+    '<input class="npg-ei" data-tid="'+tid+'" placeholder="e.g. 1h 30m">'+
     '<span class="npg-trm" onclick="this.closest(\'.npg-row\').remove();updCounts()" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
   var addBtn = c.querySelector('.pg-add, .npg-add');
   if (addBtn && addBtn.parentElement === c) c.insertBefore(r, addBtn); else c.appendChild(r);
   var ta = r.querySelector('textarea');
-  ta.focus();
+  if (!restoringMorningDraft) ta.focus();
   autoResizeTextarea(ta);
   updCounts();
   if (typeof initSortables === 'function') initSortables();
@@ -4328,11 +4328,11 @@ function addT() {
   d.innerHTML='<span class="drag-grip task-grip" title="Drag to reorder task" style="margin-top:6px"><i class="ti ti-grip-vertical" aria-hidden="true"></i></span><div style="flex:1;display:flex;flex-direction:column;gap:8px;">'+
     '<input class="ns-head" data-tid="'+tid+'" placeholder="Task Name / Project..." style="border:none;border-bottom:1px solid #e2e8f0;border-radius:0;padding:4px 0;font-size:14px;font-weight:600;font-family:inherit;width:100%;background:transparent;outline:none">'+
     '<textarea class="ns-ti ns-desc" data-tid="'+tid+'" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit;width:100%"></textarea></div>'+
-    '<input class="ns-ei" data-tid="'+tid+'" placeholder="e.g. 1h 30m, 45m">'+
+    '<input class="ns-ei" data-tid="'+tid+'" placeholder="e.g. 1h 30m">'+
     '<span class="ns-rm" onclick="this.closest(\'.ns\').remove();updCounts()" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
   document.getElementById('new-area').appendChild(d);
   var ta = d.querySelector('textarea');
-  ta.focus();
+  if (!restoringMorningDraft) ta.focus();
   autoResizeTextarea(ta);
   updCounts();
   if (typeof initSortables === 'function') initSortables();
@@ -4405,7 +4405,16 @@ async function submitMorning() {
   }catch(e){ btn.disabled=false; btn.innerHTML='<i class="ti ti-login" aria-hidden="true"></i>Check in &amp; start day'; toast(e.message||'Something went wrong.','err'); }
 }
 var adC=0;
+// Concise view hides every editable row; adding a task there would be invisible, so show the editor first.
+function ensureDetailedView(){
+  if (typeof currentView !== 'undefined' && currentView === 'concise' && typeof setView === 'function' && !restoringMorningDraft) {
+    setView('detailed');
+    toast('Switched to Detailed view so you can fill in the new task', 'ok');
+  }
+}
+function revealNew(el){ if (el && el.scrollIntoView) el.scrollIntoView({block:'center', behavior:'smooth'}); }
 function addAdhoc(){
+  ensureDetailedView();
   adC++; var id='ad'+adC;
   var d=document.createElement('div');
   d.className='stask'; d.dataset.adhocid=id;
@@ -4420,7 +4429,7 @@ function addAdhoc(){
     '<div class="stask-meta">'+
     '<select class="tsel" data-aid="'+id+'" onchange="onSel(this); saveEodDraft()"><option value="Done">Completed</option><option value="In Progress">In Progress</option><option value="Pending" selected>Pending</option></select>'+
     '<div class="tmeta-fields">'+
-    '<div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp adhoc-act" data-aid="'+id+'" placeholder="e.g. 1h 30m, 45m"></div>'+
+    '<div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp adhoc-act" data-aid="'+id+'" placeholder="e.g. 1h 30m"></div>'+
     '</div>'+
     '<label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>'+
     '<textarea class="tinp remark-in hidden" data-aid="'+id+'" placeholder="Optional remark..."></textarea>'+
@@ -4429,7 +4438,7 @@ function addAdhoc(){
     '</div>';
   document.getElementById('adhoc-area').appendChild(d);
   var ta = d.querySelector('textarea');
-  ta.focus();
+  if (!restoringMorningDraft) { ta.focus(); revealNew(d); }
   autoResizeTextarea(ta);
   updProg();
   markAdhocUnsaved();
@@ -4441,6 +4450,7 @@ function addAdhocToProj(pgId, projName) {
   var id = 'pad' + projAdC;
   var pgEl = document.getElementById(pgId); if (!pgEl) return;
   var body = pgEl.querySelector('.pg-body'); if (!body) return;
+  ensureDetailedView();
   var row = document.createElement('div');
   row.className = 'trow';
   row.dataset.adhocid = id;
@@ -4461,7 +4471,7 @@ function addAdhocToProj(pgId, projName) {
     '<div class="trow-meta">'+
     '<select class="tsel" data-aid="'+id+'" onchange="onSel(this); saveEodDraft()"><option value="Done">Completed</option><option value="In Progress">In Progress</option><option value="Pending" selected>Pending</option></select>'+
     '<div class="tmeta-fields">'+
-    '<div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp adhoc-act" data-aid="'+id+'" placeholder="e.g. 1h 30m, 45m"></div>'+
+    '<div class="tmeta-field"><label>Actual time</label><input type="text" class="tinp adhoc-act" data-aid="'+id+'" placeholder="e.g. 1h 30m"></div>'+
     '</div>'+
     '<label class="remark-toggle"><input type="checkbox" class="remark-chk" onchange="toggleRemark(this)">Add remark</label>'+
     '<textarea class="tinp remark-in hidden" data-aid="'+id+'" placeholder="Optional remark..."></textarea>'+
@@ -4471,7 +4481,7 @@ function addAdhocToProj(pgId, projName) {
   var pgAdd = pgEl.querySelector('.pg-add');
   if (pgAdd) body.insertBefore(row, pgAdd); else body.appendChild(row);
   var ta = row.querySelector('textarea');
-  ta.focus();
+  ta.focus(); revealNew(row);
   autoResizeTextarea(ta);
   updProg();
   markAdhocUnsaved();
@@ -4479,6 +4489,7 @@ function addAdhocToProj(pgId, projName) {
 }
 var eodPgC = 0;
 function addEodProject() {
+  ensureDetailedView();
   eodPgC++;
   var gid = 'epg_new_' + eodPgC;
   var d = document.createElement('div');

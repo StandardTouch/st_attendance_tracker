@@ -15,7 +15,7 @@ from st_attendance_tracker.api import (
     _to_hhmm,
 )
 from st_attendance_tracker.time_utils import get_checkout_cutoff, is_checkout_locked
-from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design
+from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design, require_active_employee
 from st_attendance_tracker.www.daily_checkin import _get_work_location_config
 
 
@@ -31,17 +31,9 @@ def get_context(context):
         frappe.local.flags.redirect_location = "/management-dashboard"
         raise frappe.Redirect
 
-    employee = frappe.db.get_value(
-        "Employee",
-        {"user_id": frappe.session.user, "status": "Active"},
-        ["name", "employee_name", "department", "reports_to", "work_type"],
-        as_dict=True,
+    employee = require_active_employee(
+        ["name", "employee_name", "department", "reports_to", "work_type"]
     )
-    if not employee:
-        frappe.throw(
-            "Your account is not linked to an Employee record. "
-            "Please contact HR or System Administrator."
-        )
 
     # The open check-in may be yesterday's (forgot to check out): checkout then acts on that date.
     active_date = str(getdate(_resolve_active_checkin_date(employee.name)))

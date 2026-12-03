@@ -736,6 +736,7 @@ body {
 }
 
 .wl-note {
+  display: block;
   font-size: 13px;
   color: var(--info-text);
   line-height: 1.5;
@@ -744,7 +745,7 @@ body {
   padding: 10px 16px;
   border-radius: var(--radius-sm);
   flex: 1;
-  min-width: 250px;
+  min-width: 0;
   font-weight: 500;
 }
 
@@ -2838,7 +2839,7 @@ body {
 .hidden { display: none !important; }
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 {% endblock %}
 {% block page_content %}
 <div class="app">
@@ -2850,24 +2851,25 @@ body {
 <div class="body">
   <div class="wl-wrap" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 12px; background: #ffffff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-sm);">
     <div>
-      <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-calendar" aria-hidden="true"></i>Work date *</label>
-      <input type="date" id="aw-date" class="wl-sel" style="width: 100%; height: 38px; padding: 0 12px;" max="{{ date }}" value="{{ date }}">
+      <label for="aw-date" class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-calendar" aria-hidden="true"></i>Work date *</label>
+      <input type="date" id="aw-date" class="wl-sel" style="width: 100%; height: 38px; padding: 0 12px;" max="{{ date }}" value="{{ date }}" aria-describedby="aw-date-hint">
+      <div id="aw-date-hint" style="font-size:12px;color:var(--text-muted);margin-top:4px"></div>
     </div>
     <div>
-      <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-login" aria-hidden="true"></i>Login time *</label>
+      <label for="aw-login" class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-login" aria-hidden="true"></i>Login time *</label>
       <input type="time" id="aw-login" class="wl-sel" style="width: 100%; height: 38px; padding: 0 12px;">
     </div>
     <div>
-      <label class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-logout" aria-hidden="true"></i>Logout time *</label>
+      <label for="aw-logout" class="wl-lbl" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px;"><i class="ti ti-logout" aria-hidden="true"></i>Logout time *</label>
       <input type="time" id="aw-logout" class="wl-sel" style="width: 100%; height: 38px; padding: 0 12px;">
     </div>
-    <div style="grid-column: 1 / -1; margin-top: -8px;">
+    <div style="grid-column: 1 / -1; margin-top: 0;">
       <span class="wl-note">Pick the day this work happened — can be today or any earlier day, even if that day's checkout is already submitted.</span>
     </div>
   </div>
 
   <div class="tbar">
-    <span class="tbar-t"><i class="ti ti-briefcase" aria-hidden="true"></i>Additional work</span>
+    <h1 class="tbar-t" style="margin:0;"><i class="ti ti-briefcase" aria-hidden="true"></i>Additional work</h1>
     <div class="tbar-r">
       <button class="btn" onclick="addAWPG()"><i class="ti ti-folder-plus" aria-hidden="true"></i>Add project</button>
       <button class="btn primary" onclick="addAWTask()"><i class="ti ti-plus" aria-hidden="true"></i>Add task</button>
@@ -2921,7 +2923,7 @@ body {
         <div class="aw-hist-desc">{{ e.description[:80] }}{% if e.description|length > 80 %}…{% endif %}</div>
         <div class="aw-hist-meta">
           {% if e.project_name %}<span><i class="ti ti-folder" aria-hidden="true"></i>{{ e.project_name }}</span>{% endif %}
-          <span><i class="ti ti-clock" aria-hidden="true"></i>{{ e.hours_spent or 0 }}h</span>
+          <span><i class="ti ti-clock" aria-hidden="true"></i>{{ '%.2f'|format((e.hours_spent or 0)|float)|replace('.00','') }}h</span>
         </div>
       </div>
       {% endfor %}
@@ -3059,7 +3061,7 @@ function addAWTaskToPG(gid){
     '<select class="npg-status" data-tid="' + tid + '" style="width:120px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;font-size:13px;font-family:inherit;background:var(--bg-card);color:var(--text-muted);outline:none">' +
       '<option value="Done">Completed</option><option value="In Progress">In Progress</option><option value="Pending">Pending</option>' +
     '</select>' +
-    '<input class="npg-ei" data-tid="' + tid + '" placeholder="Actual time * e.g. 1h 30m">' +
+    '<input class="npg-ei" data-tid="' + tid + '" placeholder="Time e.g. 1.5h" aria-label="Actual time">' +
     '<span class="npg-trm" onclick="this.closest(\'.npg-row\').remove();updAWCount()" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
   var addBtn = c.querySelector('.npg-add');
   if (addBtn && addBtn.parentElement === c) c.insertBefore(r, addBtn); else c.appendChild(r);
@@ -3069,11 +3071,20 @@ function addAWTaskToPG(gid){
   updAWCount();
 }
 
-function addAWTask(){
+function updAWDateHint(){
+  var el = document.getElementById('aw-date'), h = document.getElementById('aw-date-hint');
+  if (!el || !h) return;
+  var p = (el.value || '').split('-');
+  h.textContent = p.length === 3 ? new Date(+p[0], +p[1]-1, +p[2]).toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short', year:'numeric'}) : '';
+}
+document.addEventListener('change', function(e){ if (e.target && e.target.id === 'aw-date') updAWDateHint(); });
+document.addEventListener('DOMContentLoaded', updAWDateHint);
+
+function addAWTask(quiet){
   tkC++; var tid = 'awst' + tkC;
   var d = document.createElement('div'); d.className = 'ns'; d.dataset.stid = tid;
   d.innerHTML =
-    '<div style="flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;">' +
+    '<div class="aw-task-body" style="flex:1 1 240px;display:flex;flex-direction:column;gap:8px;min-width:0;">' +
       '<input class="ns-head" data-tid="' + tid + '" placeholder="Task Name / Project..." style="border:none;border-bottom:1px solid #e2e8f0;border-radius:0;padding:4px 0;font-size:14px;font-weight:600;font-family:inherit;width:100%;background:transparent;outline:none">' +
       '<textarea class="ns-ti ns-desc" data-tid="' + tid + '" placeholder="Task description..." rows="1" style="resize:none;min-height:34px;line-height:1.45;font-family:inherit;width:100%"></textarea>' +
       '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
@@ -3088,11 +3099,11 @@ function addAWTask(){
     '<select class="ns-status" data-tid="' + tid + '" style="width:120px;border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;font-size:13px;font-family:inherit;background:var(--bg-card);color:var(--text-muted);outline:none">' +
       '<option value="Done">Completed</option><option value="In Progress">In Progress</option><option value="Pending">Pending</option>' +
     '</select>' +
-    '<input class="ns-ei" data-tid="' + tid + '" placeholder="Actual time * e.g. 1h 30m">' +
+    '<input class="ns-ei" data-tid="' + tid + '" placeholder="Time e.g. 1.5h" aria-label="Actual time">' +
     '<span class="ns-rm" onclick="this.closest(\'.ns\').remove();updAWCount()" title="Remove task"><i class="ti ti-x" aria-hidden="true"></i></span>';
   document.getElementById('aw-new-area').appendChild(d);
   var ta = d.querySelector('textarea');
-  ta.focus();
+  if (!quiet) ta.focus();
   autoResizeTextarea(ta);
   updAWCount();
 }
@@ -3167,7 +3178,7 @@ async function submitAdditionalWork(){
     document.getElementById('aw-new-area').innerHTML = '';
     updAWCount();
     localStorage.removeItem('st_aw_draft');
-    addAWTask();
+    addAWTask(true);
     loadAWHistory(true);
     refreshAWSummary();
   } catch (e) {
@@ -3214,15 +3225,15 @@ function loadAWDraft(){
   try {
     var str = localStorage.getItem('st_aw_draft');
     var draft = str ? JSON.parse(str) : null;
-    if (!draft || !draft.items || !draft.items.length){ addAWTask(); return; }
+    if (!draft || !draft.items || !draft.items.length){ addAWTask(true); return; }
 
-    if (draft.date) document.getElementById('aw-date').value = draft.date;
+    if (draft.date) { document.getElementById('aw-date').value = draft.date; updAWDateHint(); }
     if (draft.login && document.getElementById('aw-login')) document.getElementById('aw-login').value = draft.login;
     if (draft.logout && document.getElementById('aw-logout')) document.getElementById('aw-logout').value = draft.logout;
 
     draft.items.forEach(function(d){
       if (d.type === 'standalone'){
-        addAWTask();
+        addAWTask(true);
         var rows = document.querySelectorAll('#aw-new-area .ns'); var last = rows[rows.length - 1];
         if (last){
           if (d.head) last.querySelector('.ns-head').value = d.head;
@@ -3273,7 +3284,7 @@ function loadAWDraft(){
     });
     updAWCount();
   } catch (e) {
-    addAWTask();
+    addAWTask(true);
   }
 }
 
@@ -3425,7 +3436,7 @@ function renderHistCard(e){
     '</div>' +
     '<div class="aw-hf-desc">' + esc(e.description || '') + '</div>' +
     '<div class="aw-hf-meta">' +
-      '<span><i class="ti ti-clock" aria-hidden="true"></i>' + (e.hours_spent || 0) + 'h</span>' +
+      '<span><i class="ti ti-clock" aria-hidden="true"></i>' + (Math.round((parseFloat(e.hours_spent) || 0) * 100) / 100) + 'h</span>' +
       login + logout +
       '<span class="aw-hf-del" onclick="deleteAWEntry(\'' + esc(e.name) + '\',this)" title="Delete"><i class="ti ti-trash" aria-hidden="true"></i></span>' +
     '</div>' +
@@ -3555,6 +3566,6 @@ document.addEventListener('click', function(e) {
   }
 });
 </script>
-<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=19">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 <script src="/assets/st_attendance_tracker/js/st_classic.js?v=9" data-new="/additional-work"></script>
 {% endblock %}
