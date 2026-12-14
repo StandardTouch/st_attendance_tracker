@@ -1,10 +1,13 @@
 import frappe
+
+from st_attendance_tracker.ui_shell import get_shell_context, redirect_for_design, require_active_employee
 from frappe.utils import today, now_datetime, getdate, get_datetime
 from st_attendance_tracker.api import (
     _to_hhmm, _to_ampm, _format_hours, _is_half_day_leave_today, _is_team_leader,
-    _attach_task_files, _resolve_active_checkin_date, _get_work_log, _task_entry_dict,
-    _get_attendance_settings,
+    _attach_task_files, _resolve_active_checkin_date, _get_work_log, _task_entry_dict, _get_morning_draft,
+    _get_attendance_settings, _get_previous_working_date, _get_unclosed_previous_day,
 )
+from st_attendance_tracker.time_utils import get_checkout_cutoff, is_checkout_locked
 
 
 def get_context(context):
@@ -17,6 +20,8 @@ def get_context(context):
         frappe.local.flags.redirect_location = "/login?redirect-to=/daily-checkin"
         raise frappe.Redirect
 
+    redirect_for_design()
+
     # Management role has no Employee record and never checks in/out —
     # redirect straight to the management dashboard. HR Manager DOES check
     # in/out like any other employee; they just get a nav link (below) to
@@ -27,17 +32,9 @@ def get_context(context):
         raise frappe.Redirect
     is_hr_manager = "HR Manager" in user_roles
 
-    employee = frappe.db.get_value(
-        "Employee",
-        {"user_id": frappe.session.user, "status": "Active"},
-        ["name", "employee_name", "department", "reports_to", "work_type"],
-        as_dict=True,
+    employee = require_active_employee(
+        ["name", "employee_name", "department", "reports_to", "work_type"]
     )
-    if not employee:
-        frappe.throw(
-            "Your account is not linked to an Employee record. "
-            "Please contact HR or System Administrator."
-        )
 
     actual_today = today()
     date = _resolve_active_checkin_date(employee.name)
@@ -52,9 +49,10 @@ def get_context(context):
     # carry forward any missed Pending/In-Progress tasks to today's date.
     today_log = _get_work_log(employee.name, actual_today)
     if not (today_log and today_log.morning_submitted):
-        from st_attendance_tracker.api import _safety_rollover, _ensure_recurring_tasks
+        from st_attendance_tracker.api import _safety_rollover, _ensure_recurring_tasks, _pull_scheduled_backlog
         _safety_rollover(employee.name, actual_today)
         _ensure_recurring_tasks(employee.name, actual_today)
+        _pull_scheduled_backlog(employee.name, actual_today)
 
     work_log = _get_work_log(employee.name, date)
     morning_log = bool(work_log and work_log.morning_submitted)
@@ -86,8 +84,9 @@ def get_context(context):
         is_half_day_leave = False
 
 
-    # Always load tasks for today — needed for pre-checkin carried display
-    tasks = [_task_entry_dict(row, date) for row in work_log.tasks] if work_log else []
+    # Always load tasks for today — sorted by priority sequence and idx
+    raw_tasks = sorted(work_log.tasks, key=lambda r: (r.sequence or 0, r.idx or 0)) if work_log else []
+    tasks = [_task_entry_dict(row, date) for row in raw_tasks]
     _attach_task_files(tasks)
 
     for task in tasks:
@@ -119,11 +118,10 @@ def get_context(context):
         lunch_to_val    = _to_ampm(work_log.lunch_to)
         working_hours_val = _format_hours(work_log.working_hours) or "0h"
 
-    # Recurring tasks get their own section at the top, not scattered into
-    # whichever project they happen to belong to.
+    # Recurring tasks get their own section for legacy sidebar counters
     recurring_tasks = [t for t in tasks if t.get("task_type") == "Recurring"]
 
-    # Group the rest by project
+    # Group projects and standalone for legacy counters/sidebar
     projects = {}
     standalone = []
     for task in tasks:
@@ -136,6 +134,32 @@ def get_context(context):
             projects[pname].append(task)
         else:
             standalone.append(task)
+
+    # Build unified stream_items preserving user's exact sequence order
+    # Interleaves standalone tasks, recurring tasks, and project groups exactly as prioritized
+    stream_items = []
+    project_items = {}
+    for task in tasks:
+        pname = (task.get("project_name") or "").strip()
+        if pname:
+            if pname not in project_items:
+                proj_data = {
+                    "type": "project",
+                    "project_name": pname,
+                    "tasks": [task],
+                    "min_sequence": task.get("sequence") or 0
+                }
+                project_items[pname] = proj_data
+                stream_items.append(proj_data)
+            else:
+                project_items[pname]["tasks"].append(task)
+        else:
+            stream_items.append({
+                "type": "task",
+                "task": task,
+                "is_recurring": task.get("task_type") == "Recurring",
+                "sequence": task.get("sequence") or 0
+            })
 
     # Team Leader via reports_to OR Employee Department Assignment — matches
     # the access gate on /team-dashboard and the get_team_dashboard API.
@@ -192,6 +216,21 @@ def get_context(context):
 
     has_reset_today = bool(work_log and work_log.was_reset_today)
 
+    # Checkout window: today's log after the cutoff, or an older open log
+    # the resolver skipped (shown as a banner so the employee can ask HR).
+    checkout_locked = bool(
+        morning_log and not eod_log and is_checkout_locked(date, work_log.checkout_unlocked)
+    )
+    missed_checkout = frappe.db.get_value("Daily Work Log", {
+        "employee": employee.name,
+        "morning_submitted": 1,
+        "eod_submitted": 0,
+        "checkout_unlocked": 0,
+        "date": _get_previous_working_date(employee.name, actual_today),
+    }, ["date", "unlock_requested_at"], as_dict=True)
+    cutoff_minutes = get_checkout_cutoff()
+
+    context.checkin_blocked = bool(missed_checkout and _get_unclosed_previous_day(employee.name, actual_today))
     context.no_cache = 1
     context.employee = employee
     context.date = date
@@ -207,11 +246,15 @@ def get_context(context):
     context.is_checked_in = bool(morning_log)
     context.eod_done = bool(eod_log)
     context.tasks = tasks
+    context.stream_items = stream_items
     context.projects = projects
     context.standalone = standalone
     context.recurring_tasks = recurring_tasks
     context.carried_count = sum(1 for t in tasks if t.get("is_carried"))
     context.login_time = login_time_val
+    # Unsent check-in plan saved from another device (or an earlier visit); only the classic page's own kind.
+    draft = None if morning_log else _get_morning_draft()
+    context.morning_draft = draft if draft and draft.get("kind") == "classic" else None
     context.logout_time = logout_time_val
     context.net_hours = net_hours_val
     context.lunch_from = lunch_from_val
@@ -230,9 +273,18 @@ def get_context(context):
     context.shift_info = shift_info
     context.leave_today = leave_today
     context.has_reset_today = has_reset_today
+    # The reset button vanishes one hour after the real check-in; the server enforces the same window.
+    from st_attendance_tracker.api import _reset_seconds_left
+    context.reset_seconds_left = _reset_seconds_left(employee.name, date) if morning_log and not eod_log else 0
     context.working_hours = working_hours_val
     context.title = "Daily Check-In"
+    context.st_shell = get_shell_context("checkin", employee)
     context.is_late_checkout = is_late_checkout
+    context.checkout_locked = checkout_locked
+    context.checkout_unlock_requested = bool(checkout_locked and work_log.unlock_requested_at)
+    context.checkout_cutoff_label = _to_ampm("%02d:%02d:00" % divmod(cutoff_minutes, 60))
+    context.missed_checkout = missed_checkout
+    context.missed_checkout_label = getdate(missed_checkout.date).strftime("%A, %d %B %Y") if missed_checkout else ""
     context.checkout_date_label = date_obj.strftime("%A, %d %B %Y")
 
     tours_seen = frappe.db.get_value("ST Tour Seen", frappe.session.user, "tours_seen") or ""

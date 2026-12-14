@@ -38,3 +38,18 @@ build/
 .idea/
 .vscode/
 *.code-workspace
+
+# Skills installed via `npx skills add`
+.agents/
+.claude/skills/frappe-app-dev
+.claude/skills/ui-design
+.claude/skills/code-style
+.claude/skills/deep-app-audit
+.claude/skills/draft-security-advisory
+.claude/skills/fix-issue
+.claude/skills/frappe-code-review
+.claude/skills/guard-review
+.claude/skills/resolve-backport-conflicts
+.claude/skills/review-ui-states
+.claude/skills/ship-it
+.claude/skills/technical-writing
