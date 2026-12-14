@@ -338,6 +338,59 @@ def _is_team_leader(employee_name):
     return bool(_get_team_members(employee_name))
 
 
+def get_team_leaders(employee_name):
+    """Active Employees who lead this employee: their reports_to manager plus every
+    Team Leader in their Department Assignment rows. The inverse of
+    _get_team_members, so notification and approval rights never disagree."""
+    leaders = frappe.get_all("Employee Department Assignment",
+        filters={"parenttype": "Employee", "parent": employee_name},
+        pluck="team_leader")
+    reports_to = frappe.db.get_value("Employee", employee_name, "reports_to")
+    if reports_to:
+        leaders.append(reports_to)
+    leaders = {name for name in leaders if name and name != employee_name}
+    if not leaders:
+        return []
+    return frappe.get_all("Employee",
+        filters={"name": ["in", list(leaders)], "status": "Active"}, pluck="name")
+
+
+def _team_leader_unlock_limit():
+    # Read the raw Singles row: an existing site has no row until HR saves the
+    # settings, and the cached settings dict reads that as 0, which would lock
+    # Team Leaders out. A missing row means the default of 2.
+    singles = frappe.qb.DocType("Singles")
+    value = (frappe.qb.from_(singles).select(singles.value)
+             .where((singles.doctype == "ST Attendance Settings") & (singles.field == "team_leader_unlock_limit"))
+             ).run()
+    raw = value[0][0] if value else None
+    return 2 if raw in (None, "") else max(cint(raw), 0)
+
+
+def _team_leader_unlock_counts(employees, dates):
+    """{(employee, 'YYYY-MM'): n} of Team Leader unlocks, by log date, covering the
+    calendar months of `dates`. HR unlocks are not counted: they have no limit."""
+    employees = list(set(employees))
+    if not employees or not dates:
+        return {}
+    first = frappe.utils.get_first_day(min(getdate(d) for d in dates))
+    last = frappe.utils.get_last_day(max(getdate(d) for d in dates))
+    rows = frappe.get_all("Daily Work Log",
+        filters={"employee": ["in", employees], "unlock_approver_type": "Team Leader",
+                 "date": ["between", [first, last]]},
+        fields=["employee", "date"])
+    counts = {}
+    for row in rows:
+        key = (row.employee, getdate(row.date).strftime("%Y-%m"))
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def _team_leader_unlocks_used(employee, log_date):
+    return _team_leader_unlock_counts([employee], [log_date]).get(
+        (employee, getdate(log_date).strftime("%Y-%m")), 0)
+
+
 # ── ST Attendance Settings cache ────────────────────────────────────────────────
 
 def _get_attendance_settings():
@@ -1060,21 +1113,12 @@ def _get_task_summary_html(tasks, department, is_checkout=False, lunch_from=None
 
 def _get_team_leader_emails(employee_name):
     """
-    Team Leader(s) to notify for this employee. Employees working across
-    multiple departments (Employee Department Assignment child table) get
-    every listed department's Team Leader notified. Employees with no
-    assignment rows yet fall back to the legacy single reports_to manager.
+    Team Leader(s) to notify for this employee: their reports_to manager plus
+    every Team Leader in their Employee Department Assignment rows
+    (see get_team_leaders).
     """
-    team_leaders = frappe.get_all("Employee Department Assignment",
-        filters={"parenttype": "Employee", "parent": employee_name},
-        pluck="team_leader")
-
-    if not team_leaders:
-        reports_to = frappe.db.get_value("Employee", employee_name, "reports_to")
-        team_leaders = [reports_to] if reports_to else []
-
     emails = []
-    for tl in set(team_leaders):
+    for tl in get_team_leaders(employee_name):
         tl_user = frappe.db.get_value("Employee", tl, "user_id")
         if tl_user and tl_user not in emails:
             emails.append(tl_user)
@@ -3622,17 +3666,24 @@ def request_late_checkout_approval(date, reason=None):
     finally:
         frappe.flags.in_late_checkout_request = False
 
-    hr_emails = [u for u in _get_hr_manager_emails() if u not in ("Administrator", "Guest")]
-    if hr_emails:
+    # Team Leaders get the request while the employee's monthly quota lasts;
+    # once it is used up (or no Team Leader has an email) it goes to HR.
+    team_leader_emails = _get_team_leader_emails(employee.name)
+    quota_left = _team_leader_unlocks_used(employee.name, work_log.date) < _team_leader_unlock_limit()
+    if team_leader_emails and quota_left:
+        recipients, where = team_leader_emails, "Team Dashboard &rarr; Pending checkout requests"
+    else:
+        recipients = [u for u in _get_hr_manager_emails() if u not in ("Administrator", "Guest")]
+        where = f"Daily Work Log <b>{html_escape(work_log.name)}</b> and use Actions &rarr; Unlock Late Checkout"
+    if recipients:
         frappe.sendmail(
-            recipients=hr_emails,
+            recipients=recipients,
             subject=f"Late checkout approval requested — {employee.employee_name} ({work_log.date})",
             message=(
                 f"<p>{html_escape(employee.employee_name)} could not check out for "
                 f"{work_log.date} because the checkout window is closed.</p>"
                 f"<p>Reason: {html_escape(work_log.unlock_request_reason or '—')}</p>"
-                f"<p>Open Daily Work Log <b>{html_escape(work_log.name)}</b> and use "
-                "Actions &rarr; Unlock Late Checkout.</p>"
+                f"<p>Open {where}.</p>"
             ),
         )
     return {"status": "requested"}
@@ -3652,9 +3703,17 @@ def _is_allowed_late_checkout_approval_date(employee, log_date):
 
 @frappe.whitelist(methods=["POST"])
 def unlock_late_checkout(employee, date, reason=None):
-    """HR Manager unlocks checkout for exactly one employee and date."""
-    if "HR Manager" not in frappe.get_roles(frappe.session.user):
-        frappe.throw("Only an HR Manager can unlock late checkout.", frappe.PermissionError)
+    """Unlock checkout for exactly one employee and date.
+
+    An HR Manager may always unlock. A Team Leader of that employee may unlock
+    until the employee's monthly Team Leader quota (shared by all their Team
+    Leaders) is used up; after that only HR can. The note is optional for both."""
+    is_hr = "HR Manager" in frappe.get_roles(frappe.session.user)
+    if not is_hr:
+        caller = frappe.db.get_value("Employee", {"user_id": frappe.session.user, "status": "Active"}, "name")
+        if not caller or caller == employee or caller not in get_team_leaders(employee):
+            frappe.throw("Only an HR Manager or this employee's Team Leader can unlock late checkout.",
+                         frappe.PermissionError)
     reason = (reason or "").strip()
 
     target_date = getdate(date)
@@ -3664,22 +3723,36 @@ def unlock_late_checkout(employee, date, reason=None):
     work_log = _get_work_log(employee, target_date.strftime("%Y-%m-%d"))
     if not work_log or not work_log.morning_submitted or work_log.eod_submitted:
         frappe.throw("No open check-in found for this employee and date.")
+    if work_log.checkout_unlocked:
+        return {"status": "unlocked"}
+
+    if not is_hr:
+        # Serialise concurrent unlocks for one employee so two Team Leaders
+        # cannot both take the last slot of the monthly quota.
+        frappe.db.get_value("Employee", employee, "name", for_update=True)
+        if _team_leader_unlocks_used(employee, work_log.date) >= _team_leader_unlock_limit():
+            frappe.throw("Team Leader unlock limit reached for this month. Ask HR to approve.")
 
     work_log.checkout_unlocked = 1
     work_log.unlocked_by = frappe.session.user
     work_log.unlocked_at = now_datetime()
+    work_log.unlock_approver_type = "HR" if is_hr else "Team Leader"
     work_log.unlock_reason = reason[:500] if reason else None
-    # HR Manager role is enforced above. Employee-scoped User Permissions
-    # (auto-created per Employee) would otherwise stop HR saving another
-    # employee's log, so bypass only the document permission check.
-    work_log.save(ignore_permissions=True)
+    # Role / Team Leader link and quota are enforced above. Employee-scoped User
+    # Permissions would otherwise stop the approver saving another employee's
+    # log, so bypass only the document permission check.
+    frappe.flags.in_team_leader_unlock = True
+    try:
+        work_log.save(ignore_permissions=True)
+    finally:
+        frappe.flags.in_team_leader_unlock = False
 
     user_id = frappe.db.get_value("Employee", employee, "user_id")
     if user_id:
         frappe.sendmail(
             recipients=[user_id],
             subject=f"Late checkout approved for {work_log.date}",
-            message=f"<p>HR approved your late checkout for {work_log.date}. Open Daily Check-in to complete it.</p>",
+            message=f"<p>Your late checkout for {work_log.date} was approved. Open Daily Check-in to complete it.</p>",
         )
     return {"status": "unlocked"}
 
@@ -3705,8 +3778,42 @@ def get_late_checkout_requests():
         limit=100,
     )
     # Filter to only previous working day or locked today
-    valid_requests = []
-    for row in raw_requests:
-        if _is_allowed_late_checkout_approval_date(row.employee, row.date):
-            valid_requests.append(row)
+    valid_requests = [row for row in raw_requests if _is_allowed_late_checkout_approval_date(row.employee, row.date)]
+    _add_team_leader_quota(valid_requests)
     return valid_requests
+
+
+def _add_team_leader_quota(rows):
+    """Annotate request rows with the employee's Team Leader unlocks used this month and the limit."""
+    counts = _team_leader_unlock_counts([r.employee for r in rows], [r.date for r in rows])
+    limit = _team_leader_unlock_limit()
+    for row in rows:
+        row["tl_quota_used"] = counts.get((row.employee, getdate(row.date).strftime("%Y-%m")), 0)
+        row["tl_quota_limit"] = limit
+
+
+@frappe.whitelist()
+def get_team_late_checkout_requests():
+    """Open late-checkout requests from employees the caller leads, oldest first,
+    with each employee's Team Leader quota used/limit for the log's month."""
+    caller = _get_employee().name
+    members = [m for m in _get_team_members(caller) if m != caller]
+    if not members:
+        return []
+    raw_requests = frappe.get_all(
+        "Daily Work Log",
+        filters={
+            "employee": ["in", members],
+            "morning_submitted": 1,
+            "eod_submitted": 0,
+            "checkout_unlocked": 0,
+            "unlock_requested_at": ["is", "set"],
+        },
+        fields=["employee", "employee_name", "department", "date",
+                "unlock_request_reason as reason", "unlock_requested_at as requested_at"],
+        order_by="unlock_requested_at asc",
+        limit=100,
+    )
+    rows = [row for row in raw_requests if _is_allowed_late_checkout_approval_date(row.employee, row.date)]
+    _add_team_leader_quota(rows)
+    return rows

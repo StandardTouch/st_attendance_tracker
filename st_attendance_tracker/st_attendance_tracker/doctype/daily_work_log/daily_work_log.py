@@ -9,7 +9,7 @@ from st_attendance_tracker.api import _get_attendance_settings
 
 
 _TIME_FIELDS = ("login_time", "logout_time", "lunch_from", "lunch_to")
-_UNLOCK_FIELDS = ("checkout_unlocked", "unlocked_by", "unlocked_at", "unlock_reason")
+_UNLOCK_FIELDS = ("checkout_unlocked", "unlocked_by", "unlocked_at", "unlock_reason", "unlock_approver_type")
 _UNLOCK_REQUEST_FIELDS = ("unlock_requested_at", "unlock_request_reason")
 _UNLOCK_ROLES = {"HR Manager", "System Manager"}
 
@@ -130,7 +130,10 @@ class DailyWorkLog(Document):
                 for f in fieldnames
             )
 
-        if changed(_UNLOCK_FIELDS) and not (_UNLOCK_ROLES & set(frappe.get_roles(frappe.session.user))):
+        # in_team_leader_unlock is set only by unlock_late_checkout, after it
+        # has authorized the Team Leader and checked the monthly quota.
+        if changed(_UNLOCK_FIELDS) and not frappe.flags.in_team_leader_unlock \
+                and not (_UNLOCK_ROLES & set(frappe.get_roles(frappe.session.user))):
             frappe.throw("Only an HR Manager can unlock late checkout.", frappe.PermissionError)
         if changed(_UNLOCK_REQUEST_FIELDS) and not frappe.flags.in_late_checkout_request \
                 and not (_UNLOCK_ROLES & set(frappe.get_roles(frappe.session.user))):

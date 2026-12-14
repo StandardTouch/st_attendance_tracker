@@ -1,0 +1,18 @@
+/* Team Dashboard: pending late-checkout requests a Team Leader can unlock. */
+.tlu { margin: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #111827; font-size: 13px; }
+.tlu[hidden] { display: none; }
+.tlu-head { padding: 10px 14px; font-weight: 700; border-bottom: 1px solid #e5e7eb; }
+.tlu-row { padding: 12px 14px; border-bottom: 1px solid #e5e7eb; }
+.tlu-row:last-child { border-bottom: 0; }
+.tlu-name { font-weight: 700; }
+.tlu-meta { color: #6b7280; margin-top: 2px; }
+.tlu-reason { margin-top: 4px; overflow-wrap: anywhere; }
+.tlu-act { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+.tlu-act input { flex: 1 1 160px; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 12px; }
+.tlu-act button { height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: #EE1C29; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+.tlu-act button:disabled { opacity: .6; cursor: not-allowed; }
+.tlu-act input:focus-visible, .tlu-act button:focus-visible { outline: 2px solid #EE1C29; outline-offset: 1px; }
+.tlu-quota { font-size: 12px; color: #6b7280; }
+.tlu-full { color: #b91c1c; }
+.tlu-msg { padding: 14px; color: #6b7280; text-align: center; }
+.tlu-flush .tlu { margin: 0 0 20px; }

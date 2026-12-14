@@ -35,6 +35,7 @@
   "col_break_unlock",
   "unlocked_by",
   "unlocked_at",
+  "unlock_approver_type",
   "unlock_reason",
   "section_break_tasks",
   "tasks"
@@ -223,6 +224,15 @@
    "fieldtype": "Datetime",
    "label": "Unlocked At",
    "read_only": 1
+  },
+  {
+   "fieldname": "unlock_approver_type",
+   "fieldtype": "Select",
+   "label": "Unlocked By Role",
+   "options": "\nTeam Leader\nHR",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Set by the server when checkout is unlocked. Team Leader unlocks count toward the monthly limit; HR unlocks do not."
   },
   {
    "fieldname": "unlock_reason",

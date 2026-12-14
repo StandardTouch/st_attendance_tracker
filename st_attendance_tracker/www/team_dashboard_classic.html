@@ -1018,6 +1018,7 @@ body {
 }
 </style>
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic_layout.css?v=5">
+<link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_tl_unlock.css?v=3">
 <link rel="stylesheet" href="/assets/st_attendance_tracker/css/st_classic.css?v=32">
 {% endblock %}
 {% block page_content %}
@@ -1047,6 +1048,7 @@ body {
       <div class="stat-cell"><div class="stat-n a" id="s-late">—</div><div class="stat-l">Late</div></div>
     </div>
   </div>
+  <div id="tlu-mount" class="tlu-flush" hidden></div>
   <div class="grid">
     <div>
       <div class="filter-bar">
@@ -1344,6 +1346,7 @@ body {
 </div>
 {{ classic_mobnav(st_shell, 'team') }}
 <script src="/assets/st_attendance_tracker/js/dashboard_utils.js"></script>
+<script src="/assets/st_attendance_tracker/js/st_tl_unlock.js?v=5"></script>
 <script src="/assets/st_attendance_tracker/js/whats_new.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js"></script>
 <script src="/assets/st_attendance_tracker/js/tour.js"></script>
