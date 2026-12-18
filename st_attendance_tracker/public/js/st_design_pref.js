@@ -1,6 +1,6 @@
 /* Default design chooser: calendar (new) or classic.
-   - First visit with no saved choice: asks once (dismiss with "Not now" to be asked next session).
-   - "Default design" in the account menu reopens it any time.
+   - Never opens by itself: users with no saved choice get the classic default (DEFAULT_DESIGN in ui_shell.py).
+   - "Default design" in the account menu opens it on demand.
    - The "New design" / "Classic design" switch links only change the view for this browser session
      (cookie st_view); the saved default changes only through this dialog. */
 (function () {
@@ -75,10 +75,9 @@
     document.addEventListener('click', function (e) {
       var a = e.target.closest('[data-st-switch]'); if (a) setCookie(a.getAttribute('data-st-switch'));
     });
+    // No first-visit prompt: users stay on the classic default until they pick a design from the menu.
     call('st_attendance_tracker.ui_shell.get_design_preference').then(function (pref) {
       current = pref; loaded = true;
-      var asked = false; try { asked = sessionStorage.getItem('st.design.asked') === '1'; } catch (e) { /* ask */ }
-      if (!pref && !asked) ask({ first: true });
     }).catch(function () { /* never block the page */ });
   }
   window.STDesignPref = { open: function () { ask({}); } };

@@ -1,6 +1,6 @@
 (function () { // design chooser
   var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/assets/st_attendance_tracker/css/st_design_pref.css?v=2'; document.head.appendChild(l);
-  var j = document.createElement('script'); j.src = '/assets/st_attendance_tracker/js/st_design_pref.js?v=1'; document.head.appendChild(j);
+  var j = document.createElement('script'); j.src = '/assets/st_attendance_tracker/js/st_design_pref.js?v=2'; document.head.appendChild(j);
 })();
 (function () { // time picker for every <input type="time">
   var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/assets/st_attendance_tracker/css/st_timepicker.css?v=2'; document.head.appendChild(l);
