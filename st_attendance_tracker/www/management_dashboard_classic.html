@@ -1051,6 +1051,15 @@ body {
   .hero-top { flex-wrap: wrap; gap: 12px; }
   .hero-controls { flex-wrap: wrap; width: 100%; }
 }
+/* Phones: the employee detail opens as a full-screen sheet (it used to render far below the list). */
+.dp-close { display: none; }
+@media (max-width: 900px) {
+  #detail-panel { display: none; }
+  body.dp-sheet-open { overflow: hidden; }
+  body.dp-sheet-open #detail-panel { display: block; position: fixed !important; inset: 0; z-index: 1000; margin: 0; border: 0; border-radius: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: 56px; background: #fff !important; backdrop-filter: none; }
+  body.dp-sheet-open .dp-close { display: inline-flex; align-items: center; gap: 6px; position: fixed; top: 0; left: 0; right: 0; z-index: 1001; height: 56px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border); background: var(--bg-card); color: var(--text); font-weight: 600; font-size: 14px; font-family: inherit; cursor: pointer; }
+  .dp-close:focus-visible { outline: 2px solid #EE1C29; outline-offset: -2px; }
+}
 @media (max-width: 600px) {
   .gstats, .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .emp-grid { grid-template-columns: minmax(0, 1fr) !important; }
@@ -1130,7 +1139,8 @@ body {
         </div>
       </div>
 
-      <div class="dp" id="detail-panel" style="position: static;">
+      <button type="button" class="dp-close" id="dp-close" onclick="closeDetailSheet()"><i class="ti ti-arrow-left" aria-hidden="true"></i>Back to employees</button>
+      <div class="dp" id="detail-panel" style="position: static;" role="region" aria-label="Employee details">
         <div class="dp-body">
           <div class="empty-dp"><i class="ti ti-user-search" aria-hidden="true"></i><p>Click any employee to view their tasks and time details</p></div>
         </div>
@@ -1201,11 +1211,36 @@ function renderDepts(){
 }
 
 var SEL_EMP_GEN = 0;
+var SHEET_MQ = window.matchMedia('(max-width: 900px)');
+var SHEET_HOME = null;
+function openDetailSheet(){
+  if(!SHEET_MQ.matches) return;
+  var panel = document.getElementById('detail-panel'), back = document.getElementById('dp-close');
+  // The sticky top bar sits in another stacking context, so the sheet must live directly under <body> to cover it.
+  if(panel.parentNode !== document.body){
+    SHEET_HOME = { parent: panel.parentNode, next: panel.nextSibling };
+    document.body.appendChild(back); document.body.appendChild(panel);
+  }
+  document.body.classList.add('dp-sheet-open');
+  back.focus();
+}
+function closeDetailSheet(){
+  document.body.classList.remove('dp-sheet-open');
+  var panel = document.getElementById('detail-panel');
+  if(SHEET_HOME && panel.parentNode === document.body){
+    SHEET_HOME.parent.insertBefore(panel, SHEET_HOME.next); SHEET_HOME = null;
+  }
+  var sel = document.querySelector('.ec.sel');
+  if(sel) sel.focus && sel.focus({preventScroll:true});
+}
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') closeDetailSheet(); });
+SHEET_MQ.addEventListener('change', function(e){ if(!e.matches) closeDetailSheet(); }); // rotate/resize to desktop: put the panel back
 function selectEmp(cell, empName){
   document.querySelectorAll('.ec').forEach(function(c){ c.classList.remove('sel'); });
   cell.classList.add('sel');
   SEL_EMP = empName;
   var gen = ++SEL_EMP_GEN;
+  openDetailSheet();
 
   var panel = document.getElementById('detail-panel');
   panel.innerHTML='<div class="dp-body"><div style="text-align:center;padding:32px;color:#9ca3af;font-size:13px"><i class="ti ti-loader" style="font-size:18px;animation:spin .7s linear infinite" aria-hidden="true"></i></div></div>';
@@ -1348,6 +1383,7 @@ document.querySelectorAll('.fc').forEach(function(chip){
 function resetDetailPanel(){
   SEL_EMP = null;
   SEL_EMP_GEN++; // invalidate any in-flight selectEmp() request
+  closeDetailSheet();
   document.querySelectorAll('.ec.sel').forEach(function(c){ c.classList.remove('sel'); });
   document.getElementById('detail-panel').innerHTML =
     '<div class="dp-body"><div class="empty-dp"><i class="ti ti-user-search" aria-hidden="true"></i><p>Click any employee to view their tasks and time details</p></div></div>';
