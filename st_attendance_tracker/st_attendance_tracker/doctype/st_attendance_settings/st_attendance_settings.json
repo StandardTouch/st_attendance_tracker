@@ -8,6 +8,7 @@
   "late_checkin_threshold",
   "standard_workday_hours",
   "checkout_cutoff_time",
+  "team_leader_unlock_enabled",
   "team_leader_unlock_limit",
   "block_checkin_until_checkout_done",
   "checkin_block_effective_from",
@@ -54,7 +55,15 @@
    "label": "Checkout Cutoff Time"
   },
   {
+   "default": "0",
+   "description": "When on, employees' late checkout requests go to their Team Leaders first, and Team Leaders can unlock within the monthly limit. When off, only an HR Manager receives and approves them.",
+   "fieldname": "team_leader_unlock_enabled",
+   "fieldtype": "Check",
+   "label": "Allow Team Leaders to Unlock Late Checkout"
+  },
+  {
    "default": "2",
+   "depends_on": "team_leader_unlock_enabled",
    "description": "Late checkouts a Team Leader may unlock per employee per calendar month, shared across all that employee's Team Leaders. After this only an HR Manager can unlock. 0 means Team Leaders cannot unlock.",
    "fieldname": "team_leader_unlock_limit",
    "fieldtype": "Int",

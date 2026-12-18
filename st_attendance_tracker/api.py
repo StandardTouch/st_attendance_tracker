@@ -355,6 +355,12 @@ def get_team_leaders(employee_name):
         filters={"name": ["in", list(leaders)], "status": "Active"}, pluck="name")
 
 
+def _team_leader_unlock_enabled():
+    """Master switch in ST Attendance Settings. Off by default: a missing row reads
+    as 0, so a site that never saved the setting keeps HR-only unlocks."""
+    return bool(cint(frappe.db.get_single_value("ST Attendance Settings", "team_leader_unlock_enabled")))
+
+
 def _team_leader_unlock_limit():
     # Read the raw Singles row: an existing site has no row until HR saves the
     # settings, and the cached settings dict reads that as 0, which would lock
@@ -3666,10 +3672,11 @@ def request_late_checkout_approval(date, reason=None):
     finally:
         frappe.flags.in_late_checkout_request = False
 
-    # Team Leaders get the request while the employee's monthly quota lasts;
-    # once it is used up (or no Team Leader has an email) it goes to HR.
+    # Team Leaders get the request only when the feature is on and the employee's
+    # monthly quota lasts; otherwise (or with no Team Leader email) it goes to HR.
     team_leader_emails = _get_team_leader_emails(employee.name)
-    quota_left = _team_leader_unlocks_used(employee.name, work_log.date) < _team_leader_unlock_limit()
+    quota_left = (_team_leader_unlock_enabled()
+                  and _team_leader_unlocks_used(employee.name, work_log.date) < _team_leader_unlock_limit())
     if team_leader_emails and quota_left:
         recipients, where = team_leader_emails, "Team Dashboard &rarr; Pending checkout requests"
     else:
@@ -3711,6 +3718,8 @@ def unlock_late_checkout(employee, date, reason=None):
     is_hr = "HR Manager" in frappe.get_roles(frappe.session.user)
     if not is_hr:
         caller = frappe.db.get_value("Employee", {"user_id": frappe.session.user, "status": "Active"}, "name")
+        if not _team_leader_unlock_enabled():
+            frappe.throw("Only an HR Manager can unlock late checkout.", frappe.PermissionError)
         if not caller or caller == employee or caller not in get_team_leaders(employee):
             frappe.throw("Only an HR Manager or this employee's Team Leader can unlock late checkout.",
                          frappe.PermissionError)
@@ -3786,7 +3795,7 @@ def get_late_checkout_requests():
 def _add_team_leader_quota(rows):
     """Annotate request rows with the employee's Team Leader unlocks used this month and the limit."""
     counts = _team_leader_unlock_counts([r.employee for r in rows], [r.date for r in rows])
-    limit = _team_leader_unlock_limit()
+    limit = _team_leader_unlock_limit() if _team_leader_unlock_enabled() else 0
     for row in rows:
         row["tl_quota_used"] = counts.get((row.employee, getdate(row.date).strftime("%Y-%m")), 0)
         row["tl_quota_limit"] = limit
@@ -3797,6 +3806,8 @@ def get_team_late_checkout_requests():
     """Open late-checkout requests from employees the caller leads, oldest first,
     with each employee's Team Leader quota used/limit for the log's month."""
     caller = _get_employee().name
+    if not _team_leader_unlock_enabled():
+        return []
     members = [m for m in _get_team_members(caller) if m != caller]
     if not members:
         return []

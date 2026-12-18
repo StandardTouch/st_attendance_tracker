@@ -82,3 +82,10 @@ Idempotent patch (registered in `patches.txt`): set `unlock_approver_type = "HR"
 
 ## Open items (not blocking)
 - Should HR get an FYI email when a Team Leader unlocks? Default: no.
+
+## Master switch
+
+`ST Attendance Settings.team_leader_unlock_enabled` (Check, default off). Off: requests go to HR only,
+`unlock_late_checkout` rejects Team Leaders, `get_team_late_checkout_requests` returns nothing (the
+Team Dashboard panel hides itself), and the HR list shows no TL quota. HR behavior never changes.
+A site that never saved the setting reads it as off. The limit field only shows when the switch is on.

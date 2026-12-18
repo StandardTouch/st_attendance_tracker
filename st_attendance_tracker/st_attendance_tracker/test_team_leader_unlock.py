@@ -61,9 +61,18 @@ class TestTeamLeaderUnlock(FrappeTestCase):
         self.sendmail = m.start()
         self.addCleanup(m.stop)
         self.yesterday = add_days(today(), -1)
+        # Tests below change the stored limit; put it back in tearDown, before its commit.
+        self._saved_limit = self._limit_row()
+        # The feature ships off; these tests exercise it on unless they say otherwise.
+        e = patch("st_attendance_tracker.api._team_leader_unlock_enabled", return_value=True)
+        self.enabled = e.start()
+        self.addCleanup(e.stop)
 
     def tearDown(self):
         frappe.set_user("Administrator")
+        frappe.db.delete("Singles", {"doctype": "ST Attendance Settings", "field": "team_leader_unlock_limit"})
+        if self._saved_limit is not None:
+            frappe.db.set_single_value("ST Attendance Settings", "team_leader_unlock_limit", self._saved_limit)
         frappe.db.delete("Daily Work Log", {"employee": self.emps["emp"]})
         frappe.db.commit()
 
@@ -195,8 +204,6 @@ class TestTeamLeaderUnlock(FrappeTestCase):
         self._spend_quota(1)
         self._log(self.yesterday)
         frappe.db.set_single_value("ST Attendance Settings", "team_leader_unlock_limit", 1)
-        self.addCleanup(lambda: frappe.db.delete("Singles", {"doctype": "ST Attendance Settings",
-                                                              "field": "team_leader_unlock_limit"}))
         with self.assertRaises(frappe.ValidationError):
             self._unlock("tl1")
         frappe.db.set_single_value("ST Attendance Settings", "team_leader_unlock_limit", 3)
@@ -271,3 +278,53 @@ class TestTeamLeaderUnlock(FrappeTestCase):
         backfill()
         self.assertEqual(frappe.db.get_value("Daily Work Log", legacy.name, "unlock_approver_type"), "HR")
         self.assertEqual(frappe.db.get_value("Daily Work Log", tl_log.name, "unlock_approver_type"), "Team Leader")
+
+    # ── master switch ──
+    def test_switch_ships_off(self):
+        import json
+        from pathlib import Path
+        path = Path(frappe.get_app_path("st_attendance_tracker", "st_attendance_tracker", "doctype",
+                                        "st_attendance_settings", "st_attendance_settings.json"))
+        field = next(f for f in json.loads(path.read_text())["fields"] if f["fieldname"] == "team_leader_unlock_enabled")
+        self.assertEqual(str(field["default"]), "0")
+
+    def test_switch_off_blocks_team_leader_but_not_hr(self):
+        self.enabled.return_value = False
+        self._log(self.yesterday)
+        with self.assertRaises(frappe.PermissionError):
+            self._unlock("tl1")
+        self.assertEqual(self._unlock("hr")["status"], "unlocked")
+
+    def test_switch_off_sends_request_to_hr_and_empties_team_list(self):
+        self.enabled.return_value = False
+        recipients = self._request()
+        self.assertIn(self.users["hr"], recipients)
+        self.assertNotIn(self.users["tl1"], recipients)
+        self._as("tl1")
+        self.assertEqual(get_team_late_checkout_requests(), [])
+        self._as("hr")
+        self.assertEqual(get_late_checkout_requests()[0].tl_quota_limit, 0)
+
+    # ── default-limit patch ──
+    def _limit_row(self):
+        rows = frappe.db.sql("select value from tabSingles where doctype=%s and field=%s",
+                             ("ST Attendance Settings", "team_leader_unlock_limit"))
+        return rows[0][0] if rows else None
+
+    def test_default_limit_patch_fills_missing_value_only(self):
+        from st_attendance_tracker.patches.default_team_leader_unlock_limit import execute
+        saved = self._limit_row()
+        where = {"doctype": "ST Attendance Settings", "field": "team_leader_unlock_limit"}
+        try:
+            frappe.db.delete("Singles", where)
+            execute()
+            self.assertEqual(self._limit_row(), "2")
+            frappe.db.set_single_value("ST Attendance Settings", "team_leader_unlock_limit", 0)
+            execute()
+            self.assertEqual(self._limit_row(), "0")
+        finally:
+            # Restore and commit here: addCleanup would run after tearDown's commit and be rolled back.
+            frappe.db.delete("Singles", where)
+            if saved is not None:
+                frappe.db.set_single_value("ST Attendance Settings", "team_leader_unlock_limit", saved)
+            frappe.db.commit()

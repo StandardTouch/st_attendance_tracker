@@ -1406,7 +1406,7 @@ function renderLateCheckoutRequests(rows){
     var el = document.createElement('div'); el.className = 'lcr-row';
     var name = document.createElement('div'); name.className = 'lcr-name'; name.textContent = row.employee_name || row.employee;
     var meta = document.createElement('div'); meta.className = 'lcr-meta';
-    meta.textContent = (row.department || '') + (row.department ? ' · ' : '') + 'Checkout for ' + row.date + ' · TL unlocks ' + row.tl_quota_used + '/' + row.tl_quota_limit;
+    meta.textContent = (row.department || '') + (row.department ? ' · ' : '') + 'Checkout for ' + row.date + (row.tl_quota_limit ? ' · TL unlocks ' + row.tl_quota_used + '/' + row.tl_quota_limit : '');
     var reason = document.createElement('div'); reason.className = 'lcr-reason';
     reason.textContent = row.reason ? 'Reason: ' + row.reason : 'No reason given';
     var act = document.createElement('div'); act.className = 'lcr-act';
